@@ -6,6 +6,8 @@
 //
 // Environment:
 //   AEVDOOR             the Aevdoor contract this agent trusts (required); links can't override it
+//   KEEPER              keeper API used to look a payment up by its deposit address (default: the public one;
+//                       set it empty to turn this off). Its answers must recompute to the address.
 //   AGENT_PRIVATE_KEY   testnet-only wallet that pays (holds a little tUSD8 and tQDAY). Without it: explain and status only
 //   RPC_URL             default https://rpc-test.qday.info
 //   MAX_PER_PAYMENT     tUSD8, default 5
@@ -37,6 +39,7 @@ const agent = createAgent({
   walletClient,
   factory: process.env.AEVDOOR,
   allowance: process.env.ALLOWANCE || undefined,
+  keeper: (process.env.KEEPER ?? "https://aevdoor.duckdns.org/api") || undefined,
   limits: {
     maxPerPayment: parseUnits(process.env.MAX_PER_PAYMENT ?? "5", 6),
     dailyCap: parseUnits(process.env.DAILY_CAP ?? "20", 6),

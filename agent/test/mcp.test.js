@@ -204,3 +204,53 @@ test("allowance: after the owner revokes, the agent can't pay", { skip: !RUN }, 
   assert.equal(r.paid, false);
   assert.match(r.reason, /revoked/);
 });
+
+// A link damaged in copying (an AI dropping a character from a long run of "A"s is the usual way).
+const damage = (l) => l.replace(/A{12}/, "A".repeat(11));
+// The keeper's GET /intents/:address, served from the in-process keeper.
+const keeperFetch = (substitute) => async (url) => {
+  const addr = url.split("/").pop();
+  const view = keeper.view(addr);
+  if (!view) return { ok: false, json: async () => ({}) };
+  return { ok: true, json: async () => JSON.parse(JSON.stringify(substitute ? { ...view, intent: substitute } : view, (_, v) => (typeof v === "bigint" ? v.toString() : v))) };
+};
+
+test("a damaged link fails with a plain reason, not a decoding error", { skip: !RUN }, async () => {
+  const intent = await order("agent-damaged", 1_000_000n);
+  const agent = createAgent({ publicClient: pc, factory });
+  await assert.rejects(agent.explain({ link: damage(link(intent)) }), /changed while being copied/);
+});
+
+test("with a damaged link, the deposit address alone finds the payment, and it must recompute exactly", { skip: !RUN }, async () => {
+  const intent = await order("agent-by-address", 1_000_000n);
+  const addr = depositAddress({ factory, intent });
+  keeper.register(intent, "test");
+  const agent = createAgent({ publicClient: pc, factory, keeper: "http://keeper.test", fetchFn: keeperFetch() });
+  const r = await agent.explain({ link: damage(link(intent)), address: addr, expectedAmount: "1.01" });
+  assert.equal(r.ok, true, r.problems.join("; "));
+  assert.equal(r.depositAddress, addr);
+  assert.match(r.source, /couldn't be read.*the keeper/);
+  // A swapped address the keeper doesn't know is refused outright.
+  await assert.rejects(agent.explain({ link: damage(link(intent)), address: ATTACKER }), /knows no payment.*Don't pay/);
+});
+
+test("a keeper that answers with a different payment is not believed", { skip: !RUN }, async () => {
+  const intent = await order("agent-lying-keeper", 1_000_000n);
+  const other = await order("agent-lying-keeper-other", 1_000_000n);
+  keeper.register(intent, "test");
+  const agent = createAgent({ publicClient: pc, factory, keeper: "http://keeper.test", fetchFn: keeperFetch(other) });
+  await assert.rejects(agent.explain({ address: depositAddress({ factory, intent }) }), /knows no payment/);
+});
+
+test("an announced payment is found on chain by its address, without the keeper", { skip: !RUN }, async () => {
+  const intent = await order("agent-announced", 1_000_000n);
+  const w = createWalletClient({ account: AGENT, chain, transport: http(RPC) });
+  const { announce } = await import("aevdoor");
+  await pc.waitForTransactionReceipt({ hash: await announce(w, factory, intent) });
+  const agent = createAgent({ publicClient: pc, factory });
+  const r = await agent.explain({ address: depositAddress({ factory, intent }) });
+  assert.equal(r.ok, true, r.problems.join("; "));
+  assert.match(r.source, /on-chain announcement/);
+  const s = await agent.status({ address: depositAddress({ factory, intent }) });
+  assert.equal(s.depositAddress, depositAddress({ factory, intent }));
+});

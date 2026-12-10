@@ -169,6 +169,7 @@ Aevdoor keeps no balances. A landing only ever spends what that landing swept in
 **Agents**
 - **Transfer-only is enough.** The MCP agent's wallet only ever calls `transfer`.
 - **Check before paying.** `explain_payment` and `pay` recompute the address, check the contract, order, amount, fee and expiry, and refuse with reasons.
+- **Works from the address alone.** Models miscopy long links, so the tools also accept just the 42-character deposit address. They find the payment from its on-chain announcement or the keeper, and accept it only if it recomputes to that exact address, so neither source can substitute another payment. A damaged link gets a plain reason, not a decoding error.
 - **Operator limits.** Per payment, per day, and an optional list of contracts it may pay. The agent trusts only the Aevdoor its operator configured; a link can't point it elsewhere.
 
 **Keepers**
@@ -344,7 +345,7 @@ After these runs, Aevdoor v1 holds 0 tUSD8.
 | Address reuse in real, separate transactions on a fork of Aevum (Shanghai): code and nonce cleared, second payment refunded in full | `tools/e2e-fork.sh` | pass |
 | The SDK and the contract compute the same intent hash and deposit address | `test_sdkVector` and `sdk/test` | equal |
 | Keeper: API registration, plain transfer, automatic landing, discovery from an announcement, expiry refund, restart, gasless relay (bad signature, wrong recipient and replay refused) | `keeper/test` on a fork | 6 pass |
-| MCP agent through a real MCP client: honest link explained, forged address refused with nothing moved, lookalike Aevdoor ignored, limits and allowlist enforced, paid and delivered, receipt reported; paying from the on-chain allowance, refusing before sending when the chain would refuse, refusing links that refund someone else, refusing after a revoke | `agent/test` on a fork | 12 pass |
+| MCP agent through a real MCP client: honest link explained, forged address refused with nothing moved, lookalike Aevdoor ignored, limits and allowlist enforced, paid and delivered, receipt reported; paying from the on-chain allowance, refusing before sending when the chain would refuse, refusing links that refund someone else, refusing after a revoke; a damaged link refused with a plain reason, a payment found from its address alone (on chain or from the keeper), and a keeper answering with a different payment not believed | `agent/test` on a fork | 16 pass |
 | Website in Chrome: make a link, pay it with a plain transfer, see it delivered; desktop and phone, no console errors | `web/test/walkthrough.py` with `tools/local-stack.sh` | works |
 | No Cancun opcodes in any deployed bytecode | `tools/check-shanghai.mjs` in CI | pass |
 | The whole story on Aevum testnet itself, in real transactions, including another team's contract and the agent's on-chain refusals | `tools/live-run.sh`, `tools/live-other-team.sh` | [21 v2 transactions and 17 v1, all as expected](#live-on-aevum-testnet) |

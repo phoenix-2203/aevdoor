@@ -1,6 +1,7 @@
 import { formatUnits, getAbiItem, getAddress, isAddress, parseUnits } from "viem";
 import {
   AEVUM,
+  normalizeIntent,
   aevdoorAbi,
   depositAddress,
   describeCall,
@@ -42,8 +43,17 @@ export function parseLink(link) {
     param = u.searchParams.get("i");
     if (!param) throw new Error("that URL has no payment details (no i= parameter)");
   }
-  return { intent: intentFromParam(param), note: /^https?:/i.test(s) ? new URL(s).searchParams.get("l") : null };
+  let intent;
+  try {
+    intent = intentFromParam(param);
+  } catch {
+    throw new Error(DAMAGED);
+  }
+  return { intent, note: /^https?:/i.test(s) ? new URL(s).searchParams.get("l") : null };
 }
+
+const DAMAGED =
+  "the link's payment details can't be read: the link was probably changed while being copied (a long link loses or gains a character easily). Pass the deposit address instead, or ask for the link again";
 
 /**
  * The agent's tools, as plain functions. Every payment is checked first; the wallet only ever calls
@@ -55,7 +65,7 @@ export function parseLink(link) {
  * per-payment cap, a daily cap, an expiry and revocation. The checks here run first, to explain a
  * refusal before anything is sent.
  */
-export function createAgent({ publicClient, walletClient, factory, allowance, limits = {}, now = () => Math.floor(Date.now() / 1000) }) {
+export function createAgent({ publicClient, walletClient, factory, allowance, keeper, limits = {}, now = () => Math.floor(Date.now() / 1000), fetchFn = globalThis.fetch }) {
   const allow = allowance ? getAddress(allowance) : null;
   const door = getAddress(factory);
   const maxPerPayment = limits.maxPerPayment ?? parseUnits("5", 6);
@@ -64,9 +74,64 @@ export function createAgent({ publicClient, walletClient, factory, allowance, li
   const spent = new Map(); // day -> amount
   let landerCodeHash;
   const codeHash = async () => (landerCodeHash ??= await readLanderCodeHash(publicClient, door));
+  const ANNOUNCED = getAbiItem({ abi: aevdoorAbi, name: "Announced" });
+
+  /**
+   * Finds the intent behind a deposit address: announced on chain first, then from the keeper. Either
+   * source is accepted only if the intent recomputes to that exact address, so neither can substitute
+   * a different payment.
+   */
+  async function lookup(address) {
+    const want = getAddress(address);
+    const lch = await codeHash();
+    const fits = (intent) => depositAddress({ factory: door, intent, landerCodeHash: lch }) === want;
+    const head = await publicClient.getBlockNumber({ cacheTime: 0 });
+    const from = head > 50_000n ? head - 50_000n : 0n;
+    for (const l of await getLogsChunked(publicClient, { address: door, event: ANNOUNCED, args: { depositAddress: want }, fromBlock: from, toBlock: head })) {
+      if (fits(l.args.intent)) return { intent: normalizeIntent(l.args.intent), source: `its on-chain announcement in block ${l.blockNumber}` };
+    }
+    if (keeper && fetchFn) {
+      try {
+        const r = await fetchFn(`${keeper.replace(/\/$/, "")}/intents/${want}`, { signal: AbortSignal.timeout(15_000) });
+        if (r.ok) {
+          const intent = normalizeIntent((await r.json()).intent);
+          if (fits(intent)) return { intent, source: "the keeper" };
+        }
+      } catch {
+        // unreachable keeper: treated as not found
+      }
+    }
+    return null;
+  }
+
+  /** The intent to check: from the link when it reads cleanly, else looked up from the deposit address. */
+  async function resolve({ link, address }) {
+    let damaged = false;
+    if (link) {
+      try {
+        return { ...parseLink(link), warning: null };
+      } catch (e) {
+        if (e.message !== DAMAGED || !address) throw e;
+        damaged = true;
+      }
+    }
+    if (!address) throw new Error("give the payment link or the deposit address");
+    if (!isAddress(address, { strict: false })) throw new Error(`${address} is not an address`);
+    const found = await lookup(address);
+    if (!found) {
+      throw new Error(
+        `Aevdoor knows no payment whose deposit address is ${getAddress(address)}${damaged ? ", and the link can't be read either" : ""}. Don't pay this address`
+      );
+    }
+    return {
+      intent: found.intent,
+      note: null,
+      warning: `${damaged ? "The link couldn't be read, so these" : "These"} details come from the deposit address (found via ${found.source}), not from a link. The address commits to them exactly, but confirm with the payee that this is the contract and amount they asked for.`,
+    };
+  }
 
   async function check({ link, address, expectedAmount, expectedTarget }) {
-    const { intent, note } = parseLink(link);
+    const { intent, note, warning } = await resolve({ link, address });
     const lch = await codeHash();
     const call = describeCall(intent);
     const expect = {};
@@ -102,6 +167,7 @@ export function createAgent({ publicClient, walletClient, factory, allowance, li
       amountDue: intent.minAmount,
       explanation: fromIntent.explanation,
       note,
+      warning,
       call,
       intent,
     };
@@ -121,6 +187,7 @@ export function createAgent({ publicClient, walletClient, factory, allowance, li
         depositAddress: c.depositAddress,
         amountDue: fmt(c.amountDue),
         senderNote: c.note ? `${c.note} (written by the sender, not verified)` : null,
+        ...(c.warning ? { source: c.warning } : {}),
         problems: c.problems,
       };
     },
@@ -175,10 +242,10 @@ export function createAgent({ publicClient, walletClient, factory, allowance, li
     },
 
     /** Where the money is: waiting at the address, delivered, or returned. */
-    async status({ link, fromBlock }) {
-      const { intent } = parseLink(link);
+    async status({ link, address, fromBlock }) {
+      const { intent } = await resolve({ link, address });
       const lch = await codeHash();
-      const address = depositAddress({ factory: door, intent, landerCodeHash: lch });
+      const where = depositAddress({ factory: door, intent, landerCodeHash: lch });
       const s = await readStatus(publicClient, door, intent);
       const h = intentHash(intent);
       const head = await publicClient.getBlockNumber({ cacheTime: 0 });
@@ -197,7 +264,7 @@ export function createAgent({ publicClient, walletClient, factory, allowance, li
         }
       }
       outcomes.sort((a, b) => a.block - b.block);
-      return { depositAddress: address, waitingAtAddress: fmt(s.waiting), readyToDeliver: s.ready, expired: s.expired, outcomes };
+      return { depositAddress: where, waitingAtAddress: fmt(s.waiting), readyToDeliver: s.ready, expired: s.expired, outcomes };
     },
   };
 }
