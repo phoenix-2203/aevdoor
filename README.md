@@ -8,6 +8,7 @@ Aevdoor gives each payment its own address on QDay's Aevum testnet. Send tUSD8 t
 
 **Not just our own checkout.** Aevdoor delivers into contracts that have never heard of it. On Aevum testnet it has paid the starter kit's Checkout and another team's live invoice contract, neither changed in any way.
 
+- **Watch it:** [2:50 demo video](https://youtu.be/BHc2Wnompb8) · [DoraHacks BUIDL](https://dorahacks.io/build/54035)
 - **Try it:** https://phoenix-2203.github.io/aevdoor/ (Aevum testnet, reads the chain directly; also at https://aevdoor.duckdns.org)
 - **Delivery bot:** live at [`aevdoor.duckdns.org/api/health`](https://aevdoor.duckdns.org/api/health), delivering deposits around the clock and relaying gasless payments
 - **Contract:** Aevdoor v2 [`0xF173…96AC`](https://explorer-test.qday.info/address/0xF173f2648bA53E11319bAF2bBd23331100e596AC?tab=contract) on Aevum testnet (chain 44005), source verified · no owner, no admin, no fee
@@ -15,7 +16,7 @@ Aevdoor gives each payment its own address on QDay's Aevum testnet. Send tUSD8 t
 - **For agents:** an MCP server ([`agent/`](agent/)) with `explain_payment`, `pay` and `payment_status`, for Claude Desktop, Cursor or any MCP client
 - **For developers:** the [`aevdoor` SDK](sdk/) builds, verifies and explains payment links in a few lines
 
-> **Judging?** [JUDGE.md](JUDGE.md) is a three-minute path, with each of the seven criteria mapped to a file or a transaction. Demo video: {{VIDEO}}
+> **Judging?** [JUDGE.md](JUDGE.md) is a three-minute path, with each of the seven criteria mapped to a file or a transaction. Demo video: [youtu.be/BHc2Wnompb8](https://youtu.be/BHc2Wnompb8) · DoraHacks BUIDL: [dorahacks.io/build/54035](https://dorahacks.io/build/54035)
 
 Built for **Aevum Builder Challenge #1** (DoraHacks × QDay). Independent project, not affiliated with or endorsed by QDay.
 
