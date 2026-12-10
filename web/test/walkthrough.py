@@ -20,7 +20,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append(str(e)))
 
     pg.goto(SITE)
-    pg.wait_for_function("document.querySelector('#live').textContent.includes('Block')", timeout=30000)
+    pg.wait_for_function("document.querySelector('#live-line').textContent.includes('Block')", timeout=30000)
     pg.screenshot(path="shots/home.png", full_page=True)
 
     pg.fill("#what", "Logo design, invoice 0042")

@@ -30,13 +30,11 @@ const ORDER_1 = checkoutIntent({
   keeperFee: 10_000n,
   expiry: RUN + 604_800n,
 });
-if (config.aevdoor && config.aevdoor.toLowerCase() === "0xf2fdb8800d428a6d713b03c500c7338c12c82ae8") {
-  $("#follow").href = linkFor(ORDER_1, "Order 1, from the live run");
-}
+const LIVE = config.aevdoor && config.aevdoor.toLowerCase() === "0xf2fdb8800d428a6d713b03c500c7338c12c82ae8";
+const ORDER_1_LINK = LIVE ? linkFor(ORDER_1, "Order 1, from the live run") : null;
 
 // ---------------------------------------------------------------- live facts
 async function live() {
-  const el = $("#live");
   if (!config.aevdoor) return;
   const [block, held] = await Promise.all([
     publicClient.getBlockNumber(),
@@ -47,12 +45,136 @@ async function live() {
   if (config.keeper) {
     try {
       const h = await (await fetch(`${config.keeper}/health`, { signal: AbortSignal.timeout(5000) })).json();
-      parts.push(h.ok ? `<span>Delivery bot online, watching <b>${h.watching}</b> ${h.watching === 1 ? "address" : "addresses"}</span>` : `<span>Delivery bot not answering: anyone can still deliver from the pay page</span>`);
+      if (h.ok) {
+        $("#watching").textContent = h.watching;
+        parts.push(`<span>Delivery bot <b>online</b></span>`);
+      } else parts.push(`<span>Delivery bot not answering</span>`);
     } catch {
-      parts.push(`<span>Delivery bot not answering: anyone can still deliver from the pay page</span>`);
+      parts.push(`<span>Delivery bot not answering</span>`);
     }
   }
-  el.innerHTML = parts.join("");
+  $("#live-line").innerHTML = parts.join("");
+}
+
+// ---------------------------------------------------------------- simulator (same rules as Aevdoor.land)
+const sim = {
+  who: { exchange: "An exchange withdrawal", wallet: "Any wallet's Send", agent: "An AI agent" },
+  price: 1.0,
+  fee: 0.01,
+};
+function simulate(sent, expired) {
+  const due = sim.price + sim.fee;
+  if (expired) return { kind: "back", verdict: "All of it back", rows: [["To the checkout", 0], ["Back to the payer", sent], ["To the delivery bot", 0]], why: "The link had expired, so the checkout is never called and everything goes back." };
+  if (sent + 1e-9 < due) return { kind: "wait", verdict: "Waiting for the rest", rows: [["Waiting at the address", sent], ["Still needed", due - sent], ["The payer can take it back", sent]], why: `Below ${due.toFixed(2)} it waits. Send the rest to the same address, or the refund address cancels and gets it all back, with no fee.` };
+  const back = sent - due;
+  return { kind: "go", verdict: "Order paid", rows: [["To the checkout", sim.price], ["Back to the payer", back], ["To the delivery bot", sim.fee]], why: back > 0.004 ? "The checkout takes exactly the price. The extra goes back in the same transaction." : "Exactly right: the checkout is paid and nothing needs to come back." };
+}
+function renderSim(animate) {
+  const sent = Number($("#sim-amt").value);
+  const expired = $("#sim-late").checked;
+  const who = document.querySelector('#sim input[name="who"]:checked').value;
+  $("#sim-amt-out").textContent = `${sent.toFixed(2)} tUSD8`;
+  $("#sim-in-label").textContent = sim.who[who];
+  $("#sim-in-amt").textContent = `${sent.toFixed(2)} tUSD8`;
+  const r = simulate(sent, expired);
+  const stage = $(".sim-stage");
+  stage.classList.toggle("no-go", r.kind !== "go");
+  stage.classList.toggle("no-back", r.kind === "go" && r.rows[1][1] < 0.005);
+  stage.classList.toggle("held", r.kind === "wait");
+  $("#sim-verdict").textContent = r.verdict;
+  $("#sim-verdict").className = r.kind;
+  $("#sim-ledger").innerHTML = r.rows
+    .map(([k, v], i) => `<div class="${r.kind === "go" ? ["go", "back", ""][i] : r.kind === "back" && i === 1 ? "back" : ""}"><dt>${k}</dt><dd>${v.toFixed(2)}</dd></div>`)
+    .join("");
+  $("#sim-why").textContent = r.why;
+  if (animate) {
+    stage.classList.remove("run", "go", "back");
+    void stage.getBoundingClientRect();
+    stage.classList.add("run", r.kind === "go" ? "go" : "back");
+    if (r.kind === "go" && r.rows[1][1] >= 0.005) stage.classList.add("back");
+    if (r.kind === "wait") stage.classList.remove("go", "back");
+  }
+}
+$("#sim").addEventListener("input", () => renderSim(false));
+$("#sim").addEventListener("submit", (e) => {
+  e.preventDefault();
+  renderSim(true);
+});
+renderSim(false);
+
+// ---------------------------------------------------------------- anatomy: the address, worked out live
+const KNOWN_LANDER = "0xb12357bb6e524b06609e19e236095de806b75ca84a6efefd8079f93d80d3fb38";
+const ORDER_1_ADDR = "0x500f0a143235046336148E633455bD21C8a5EF27";
+function markChanged(next, prev) {
+  return [...next].map((c, i) => (c.toLowerCase() !== (prev[i] ?? "").toLowerCase() ? `<span class="x">${c}</span>` : c)).join("");
+}
+if (ORDER_1_LINK) $("#seal-note").innerHTML = `This is order 1's real address on Aevum testnet. <a href="${escape(ORDER_1_LINK)}">Open its pay page</a>.`;
+$("#swap-refund").onclick = async () => {
+  try {
+    landerCodeHash ??= await readLanderCodeHash(publicClient, config.aevdoor).catch(() => KNOWN_LANDER);
+  } catch {
+    landerCodeHash = KNOWN_LANDER;
+  }
+  const fake = "0xBAd0000000000000000000000000000000000001";
+  const swapped = { ...ORDER_1, refundTo: getAddress(fake) };
+  const next = depositAddress({ factory: config.aevdoor || "0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8", intent: swapped, landerCodeHash });
+  $("#seal-addr").innerHTML = markChanged(next, ORDER_1_ADDR);
+  $("#fact-refund").textContent = short(fake);
+  $("#fact-refund-row").classList.add("changed");
+  const diff = [...next.slice(2)].filter((c, i) => c.toLowerCase() !== ORDER_1_ADDR.slice(2)[i].toLowerCase()).length;
+  $("#seal-note").textContent = `One fact changed, and ${diff} of 40 characters changed with it. A payer, a pay page or an agent comparing addresses would see it at once.`;
+  $("#swap-refund").hidden = true;
+  $("#reset-refund").hidden = false;
+  $("#reset-refund").focus();
+};
+$("#reset-refund").onclick = () => {
+  $("#seal-addr").textContent = ORDER_1_ADDR;
+  $("#fact-refund").textContent = "0xc107…F9D4";
+  $("#fact-refund-row").classList.remove("changed");
+  $("#seal-note").innerHTML = ORDER_1_LINK ? `This is order 1's real address on Aevum testnet. <a href="${escape(ORDER_1_LINK)}">Open its pay page</a>.` : "This is order 1's real address on Aevum testnet.";
+  $("#reset-refund").hidden = true;
+  $("#swap-refund").hidden = false;
+  $("#swap-refund").focus();
+};
+
+// ---------------------------------------------------------------- agent: the address check, character by character
+{
+  const said = "0xfd020d9F82b5Cd2394f6Bd14753b52D030297aD0";
+  const real = "0x60A12cA838571277C3A2824E1922B2feC235178D";
+  let differ = 0;
+  const mark = (a, b) =>
+    [...a]
+      .map((c, i) => {
+        if (i < 2) return `<span class="same">${c}</span>`;
+        const d = c.toLowerCase() !== b[i].toLowerCase();
+        return d ? `<span class="bad">${c}</span>` : `<span class="same">${c}</span>`;
+      })
+      .join("");
+  for (let i = 2; i < 42; i++) if (said[i].toLowerCase() !== real[i].toLowerCase()) differ++;
+  $("#diff-said").innerHTML = mark(said, real);
+  $("#diff-real").textContent = real;
+  $("#diff-count").textContent = `${differ} of 40 characters differ.`;
+}
+
+// ---------------------------------------------------------------- code tabs
+{
+  const tabs = [...document.querySelectorAll('.tabs [role="tab"]')];
+  const select = (t) => {
+    tabs.forEach((x) => {
+      const on = x === t;
+      x.setAttribute("aria-selected", on);
+      x.tabIndex = on ? 0 : -1;
+      document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
+    });
+    t.focus();
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => select(t));
+    t.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") select(tabs[(i + 1) % tabs.length]);
+      if (e.key === "ArrowLeft") select(tabs[(i - 1 + tabs.length) % tabs.length]);
+    });
+  });
 }
 
 // ---------------------------------------------------------------- link maker
@@ -157,5 +279,5 @@ $("#use-wallet").onclick = async () => {
 };
 $("#maker").addEventListener("submit", makeLink);
 live().catch(() => {
-  $("#live").innerHTML = `<span class="chain">Aevum testnet</span><span>Couldn't reach the chain just now. The record below is still accurate; each line links to the explorer.</span>`;
+  $("#live-line").innerHTML = `<span class="chain">Aevum testnet</span><span>Couldn't reach the chain just now. The record below is still accurate.</span>`;
 });
