@@ -17,13 +17,19 @@ The website also works from GitHub Pages; it reads the chain directly and talks 
    then fill in `AEVDOOR`, `FROM_BLOCK` (the deploy block) and `KEEPER_PRIVATE_KEY` (testnet-only wallet).
 4. **Run the keeper.** Edit `User`/`WorkingDirectory` in `deploy/aevdoor-keeper.service`, then
    `sudo cp deploy/aevdoor-keeper.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now aevdoor-keeper`.
-   Check: `curl -s localhost:8791/health`.
-5. **HTTPS.** Add the block from `deploy/Caddyfile.example` to your Caddyfile (adjust the domain and the
-   `root` path) and `sudo caddy reload --config /etc/caddy/Caddyfile`. Check: `curl -s https://<domain>/api/health`.
+   Check: `curl -s localhost:8791/health` must return JSON with `"chainId":44005`. If it returns a web page,
+   another service already has the port: pick a free one (`ss -ltn`), set `PORT=` in
+   `/etc/aevdoor/keeper.env`, restart, and use the same port in the Caddy block.
+5. **Website files.** Caddy runs as its own user and usually can't read a home folder (certainly not
+   `/root`), so copy the build out: `sudo mkdir -p /var/www/aevdoor && sudo cp -r web/dist/. /var/www/aevdoor/`.
+6. **HTTPS.** Save the block from `deploy/Caddyfile.example` as `/etc/caddy/aevdoor.caddy` (adjust the domain
+   and port), add `import /etc/caddy/aevdoor.caddy` to `/etc/caddy/Caddyfile` if it doesn't already import
+   that file, then `sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy`.
+   Check: `curl -s https://<domain>/api/health`.
 
-The port is 8791 so it doesn't clash with another service on 8787.
+The live deployment runs at https://aevdoor.duckdns.org with the keeper on port 8795.
 
 ## Updating
 
-`git pull && (cd web && npm run build) && sudo systemctl restart aevdoor-keeper`. The keeper keeps its
+`git pull && (cd web && npm run build) && sudo cp -r web/dist/. /var/www/aevdoor/ && sudo systemctl restart aevdoor-keeper`. The keeper keeps its
 state in `STATE_PATH` and resumes where it stopped.

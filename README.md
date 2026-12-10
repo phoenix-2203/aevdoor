@@ -8,7 +8,8 @@ Aevdoor gives each payment its own address on QDay's Aevum testnet. Send tUSD8 t
 
 **Not just our own checkout.** Aevdoor delivers into contracts that have never heard of it. On Aevum testnet it has paid the starter kit's Checkout and another team's live invoice contract, neither changed in any way.
 
-- **Try it:** https://phoenix-2203.github.io/aevdoor/ (Aevum testnet, reads the chain directly)
+- **Try it:** https://phoenix-2203.github.io/aevdoor/ (Aevum testnet, reads the chain directly; also at https://aevdoor.duckdns.org)
+- **Delivery bot:** live at [`aevdoor.duckdns.org/api/health`](https://aevdoor.duckdns.org/api/health), delivering deposits around the clock and relaying gasless payments
 - **Contract:** [`0xF2FD…2Ae8`](https://explorer-test.qday.info/address/0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8) on Aevum testnet (chain 44005) · no owner, no admin, no fee
 - **For agents:** an MCP server ([`agent/`](agent/)) with `explain_payment`, `pay` and `payment_status`, for Claude Desktop, Cursor or any MCP client
 - **For developers:** the [`aevdoor` SDK](sdk/) builds, verifies and explains payment links in a few lines
