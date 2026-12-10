@@ -43,21 +43,33 @@ jobs:
           # real node clears, so the reuse tests fail there for a test-harness reason. tools/e2e-fork.sh
           # proves reuse with real transactions on any version.
           version: v1.5.1
-      - run: forge test --match-path 'test/fork/*' -vv
+      - name: Wait for the Aevum RPC (it is sometimes slow to answer from CI)
+        run: |
+          for i in $(seq 1 20); do
+            curl -sf --max-time 15 -X POST -H 'content-type: application/json' \
+              --data '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}' https://rpc-test.qday.info && exit 0
+            sleep 15
+          done
+          exit 1
+      - name: Fork tests against the real tUSD8 (retried on RPC errors)
+        run: for i in 1 2 3; do forge test --match-path 'test/fork/*' -vv && break; [ "$i" = 3 ] && exit 1; echo "retrying in 30s (Aevum RPC)"; sleep 30; done
         env:
           AEVUM_FORK: "1"
       - name: End to end in real transactions on a fork of Aevum (address reuse)
-        run: tools/e2e-fork.sh
+        run: for i in 1 2 3; do tools/e2e-fork.sh && break; [ "$i" = 3 ] && exit 1; echo "retrying in 30s (Aevum RPC)"; sleep 30; done
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Keeper end to end on a fork of Aevum (API, plain transfer, automatic landing)
         run: |
           (cd sdk && npm ci)
-          cd keeper && npm ci && npm test
+          cd keeper && npm ci
+          for i in 1 2 3; do npm test && break; [ "$i" = 3 ] && exit 1; echo "retrying in 30s (Aevum RPC)"; sleep 30; done
         env:
           AEVUM_FORK: "1"
       - name: AI agent (MCP) end to end on a fork of Aevum
-        run: cd agent && npm ci && npm test
+        run: |
+          cd agent && npm ci
+          for i in 1 2 3; do npm test && break; [ "$i" = 3 ] && exit 1; echo "retrying in 30s (Aevum RPC)"; sleep 30; done
         env:
           AEVUM_FORK: "1"
