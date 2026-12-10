@@ -14,6 +14,11 @@ CONFIG="${CLAUDE_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop
 AEVDOOR="${AEVDOOR:-0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8}"
 NODE="$(command -v node || true)"
 
+if [ "$(uname)" != "Darwin" ] && [ -z "${CLAUDE_CONFIG:-}" ]; then
+  echo "This is not a Mac. Run it on the computer where Claude Desktop is installed"
+  echo "(or set CLAUDE_CONFIG to that app's config path)."; exit 1
+fi
+
 [ -n "$NODE" ] || { echo "Node is not installed. Install Node 22 or newer, then run this again."; exit 1; }
 MAJOR="$("$NODE" -p 'process.versions.node.split(".")[0]')"
 [ "$MAJOR" -ge 20 ] || { echo "Node $MAJOR is too old: install Node 22 or newer."; exit 1; }
