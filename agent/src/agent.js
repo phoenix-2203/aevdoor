@@ -142,6 +142,8 @@ export function createAgent({ publicClient, walletClient, factory, allowance, ke
     const fromIntent = verifyDepositAddress({ factory: door, intent, address: address ?? expectedAddress, expect, landerCodeHash: lch, now: now() });
     const problems = [...fromIntent.problems];
     if (allowed && !allowed.has(intent.target)) problems.push(`the operator hasn't allowed payments to ${intent.target}`);
+    // Anyone may deliver a payment and earn its fee, so a fee-heavy link is a way to take the money: at most 5%.
+    if (intent.keeperFee * 10_000n > intent.minAmount * 500n) problems.push(`the delivery fee ${fmt(intent.keeperFee)} is more than 5% of the payment`);
     if (intent.minAmount > maxPerPayment) problems.push(`it needs ${fmt(intent.minAmount)}, above the per-payment limit of ${fmt(maxPerPayment)}`);
     let onchain = null;
     if (allow) {

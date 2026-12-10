@@ -254,3 +254,10 @@ test("an announced payment is found on chain by its address, without the keeper"
   const s = await agent.status({ address: depositAddress({ factory, intent }) });
   assert.equal(s.depositAddress, depositAddress({ factory, intent }));
 });
+
+test("a link whose delivery fee is most of the payment is refused", { skip: !RUN }, async () => {
+  const intent = checkoutIntent({ checkout, orderId: keccak256(toHex("agent-fee-heavy")), price: 10_000n, refundTo: REFUND, keeperFee: 490_000n, expiry: (await pc.getBlock()).timestamp + 86_400n });
+  const r = await call(client, "explain_payment", { link: link(intent) });
+  assert.equal(r.ok, false);
+  assert.match(r.problems.join("; "), /more than 5% of the payment/);
+});
