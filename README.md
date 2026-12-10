@@ -11,7 +11,7 @@ Aevdoor gives each payment its own address on QDay's Aevum testnet. Send tUSD8 t
 - **Try it:** https://phoenix-2203.github.io/aevdoor/ (Aevum testnet, reads the chain directly; also at https://aevdoor.duckdns.org)
 - **Delivery bot:** live at [`aevdoor.duckdns.org/api/health`](https://aevdoor.duckdns.org/api/health), delivering deposits around the clock and relaying gasless payments
 - **Contract:** Aevdoor v2 [`0xF173…96AC`](https://explorer-test.qday.info/address/0xF173f2648bA53E11319bAF2bBd23331100e596AC?tab=contract) on Aevum testnet (chain 44005), source verified · no owner, no admin, no fee
-- **Agent limits on chain:** [`AevdoorAllowance`](src/AevdoorAllowance.sol) at [`0xcD56…E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660?tab=contract), source verified: allowed contracts, per-payment and daily caps, expiry, one-call revoke
+- **Agent limits on chain:** [`AevdoorAllowance`](src/AevdoorAllowance.sol) at [`0xcD56…E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660?tab=contract), source verified: allowed contracts, per-payment and daily caps, expiry, one-call revoke. The repo's version also caps each payment's keeper fee at 5%; the deployed demo predates that, and the agent enforces the same 5% before sending
 - **For agents:** an MCP server ([`agent/`](agent/)) with `explain_payment`, `pay` and `payment_status`, for Claude Desktop, Cursor or any MCP client
 - **For developers:** the [`aevdoor` SDK](sdk/) builds, verifies and explains payment links in a few lines
 
@@ -89,7 +89,8 @@ On a Mac, `tools/setup-claude-desktop.sh` does this for you: it gives the agent 
 ```json
 { "mcpServers": { "aevdoor": {
     "command": "node", "args": ["/path/to/aevdoor/agent/src/index.js"],
-    "env": { "AEVDOOR": "0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8", "AGENT_PRIVATE_KEY": "0x… (testnet only)" } } } }
+    "env": { "AEVDOOR": "0xF173f2648bA53E11319bAF2bBd23331100e596AC", "AGENT_PRIVATE_KEY": "0x… (testnet only)",
+             "ALLOWANCE": "0x… (optional: your AevdoorAllowance; the agent then pays from it)" } } } }
 ```
 
 Then ask it: *"Check this invoice and pay it if it's for at most 3 tUSD8: &lt;link&gt;"*. It shows what the link does, and refuses if the address doesn't match, the amount is above what you said, or it's over its limits (5 tUSD8 a payment and 20 a day by default, and an optional list of contracts it may pay).
@@ -242,6 +243,8 @@ On 10 December an outside review of v1 found a real flaw, and v2 fixes it.
 
 The review also found that the agent's limits lived only in the MCP process. v2 adds **`AevdoorAllowance`**: the owner funds it, and the agent's key can only pay Aevdoor addresses, for contracts the owner allowed, with refunds to the owner, within a per-payment cap and a daily cap, until an expiry. The owner can revoke the agent in one call. The live record shows it refusing on chain.
 
+**A second finding, fixed in the repo (10 December, late).** A follow-up review found that the allowance capped each payment's amount but not its keeper fee, and anyone may deliver a payment and collect that fee. A leaked agent key could therefore pay an allowed contract with a link whose fee is most of the amount, deliver it itself, and take up to the daily cap. `AevdoorAllowance` now refuses any payment whose fee is more than 5% of it (`FeeTooHigh`), with a test of the attack, a test at the limit and a fuzz test; the agent refuses the same links before sending. The allowance deployed for the demo (`0xcD56…E660`, holding 0.08 tUSD8) predates this fix. Until it is redeployed, the agent's own check is what stops such links, so the demo allowance is kept small.
+
 ## Live on Aevum testnet
 
 Everything below can be checked on the [Aevum explorer](https://explorer-test.qday.info). **All source is verified there.**
@@ -249,8 +252,8 @@ Everything below can be checked on the [Aevum explorer](https://explorer-test.qd
 | What | Address |
 | --- | --- |
 | **Aevdoor v2** | [`0xF173f2648bA53E11319bAF2bBd23331100e596AC`](https://explorer-test.qday.info/address/0xF173f2648bA53E11319bAF2bBd23331100e596AC?tab=contract) (verified) |
-| **AevdoorAllowance**, the demo agent's limits | [`0xcD56b247378e87D06AFE09e341d3f42d3084E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660?tab=contract) (verified) |
-| Demo merchant: the starter kit's Checkout, unchanged | [`0x10042f6A36562eD085495219C61939d644302286`](https://explorer-test.qday.info/address/0x10042f6A36562eD085495219C61939d644302286?tab=contract) (verified) |
+| **AevdoorAllowance**, the demo agent's limits | [`0xcD56b247378e87D06AFE09e341d3f42d3084E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660?tab=contract) (verified; deployed before the keeper-fee cap, see [Security](#security-review-and-v2)) |
+| Demo merchant: the starter kit's Checkout, unchanged | [`0x10042f6A36562eD085495219C61939d644302286`](https://explorer-test.qday.info/address/0x10042f6A36562eD085495219C61939d644302286?tab=contract) (verified, partial match: same code, different metadata) |
 | Aevdoor v1, superseded ([why](#security-review-and-v2)) | [`0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8`](https://explorer-test.qday.info/address/0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8?tab=contract) (verified) |
 | tUSD8 | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
 
@@ -342,12 +345,12 @@ After these runs, Aevdoor v1 holds 0 tUSD8.
 | Check | Where | Result |
 | --- | --- | --- |
 | 37 contract tests: delivery into a vault and into the starter kit's Checkout (copied unchanged), exact price with overpayment refunded, second payment bounced, address reused across transactions, below-minimum waits, expiry, failing and code-less targets, partial takes, cancel, fee rules, blocked refund address and target, stray tQDAY, reentry, an under-gassed keeper, validation; a fuzz test that every unit ends at the target, the keeper or the refund address; **v2:** the review's escrow attack reverts, `maxAmount` caps delivery (fuzzed), the remaining caller-rights limit kept as a test | `test/Aevdoor.t.sol` (Foundry, each call its own transaction) | pass |
-| 13 allowance tests: an allowed order paid and delivered; every refusal (not the agent, revoked, expired, contract not allowed, refund pointed elsewhere, per-payment cap, daily cap and the next day, amount outside the intent, expired intent); owner-only controls; a fuzz test that the daily cap is never exceeded | `test/AevdoorAllowance.t.sol` | pass |
+| 16 allowance tests: an allowed order paid and delivered; a fee-heavy link refused (`FeeTooHigh`), a fee at the 5% cap allowed and a fuzz test of the cap; every refusal (not the agent, revoked, expired, contract not allowed, refund pointed elsewhere, per-payment cap, daily cap and the next day, amount outside the intent, expired intent); owner-only controls; a fuzz test that the daily cap is never exceeded | `test/AevdoorAllowance.t.sol` | pass |
 | The same flows against the **real tUSD8** on a fork of Aevum testnet, including a payer with zero tQDAY paying gaslessly | `test/fork/` (`AEVUM_FORK=1`) | pass |
 | Address reuse in real, separate transactions on a fork of Aevum (Shanghai): code and nonce cleared, second payment refunded in full | `tools/e2e-fork.sh` | pass |
 | The SDK and the contract compute the same intent hash and deposit address | `test_sdkVector` and `sdk/test` | equal |
 | Keeper: API registration, plain transfer, automatic landing, discovery from an announcement, expiry refund, restart, gasless relay (bad signature, wrong recipient and replay refused) | `keeper/test` on a fork | 6 pass |
-| MCP agent through a real MCP client: honest link explained, forged address refused with nothing moved, lookalike Aevdoor ignored, limits and allowlist enforced, paid and delivered, receipt reported; paying from the on-chain allowance, refusing before sending when the chain would refuse, refusing links that refund someone else, refusing after a revoke; a damaged link refused with a plain reason, a payment found from its address alone (on chain or from the keeper), and a keeper answering with a different payment not believed | `agent/test` on a fork | 16 pass |
+| MCP agent through a real MCP client: honest link explained, forged address refused with nothing moved, lookalike Aevdoor ignored, limits and allowlist enforced, paid and delivered, receipt reported; paying from the on-chain allowance, refusing before sending when the chain would refuse, refusing links that refund someone else, refusing after a revoke; a damaged link refused with a plain reason, a payment found from its address alone (on chain or from the keeper), and a keeper answering with a different payment not believed; a link whose fee is most of the payment refused | `agent/test` on a fork | 17 pass |
 | Website in Chrome: make a link, pay it with a plain transfer, see it delivered; desktop and phone, no console errors | `web/test/walkthrough.py` with `tools/local-stack.sh` | works |
 | No Cancun opcodes in any deployed bytecode | `tools/check-shanghai.mjs` in CI | pass |
 | The whole story on Aevum testnet itself, in real transactions, including another team's contract and the agent's on-chain refusals | `tools/live-run.sh`, `tools/live-other-team.sh` | [21 v2 transactions and 17 v1, all as expected, plus a payment made from Claude Desktop](#live-on-aevum-testnet) |
