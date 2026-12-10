@@ -4,9 +4,9 @@ import { getAddress, isAddress } from "viem";
 // overridden in the URL (?door=, ?from=, ?keeper=, ?checkout=, ?rpc=) to point the site at another
 // deployment, such as a local fork of Aevum for testing.
 const DEPLOYED = {
-  aevdoor: "",
-  fromBlock: "0",
-  checkout: "",
+  aevdoor: "0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8", // deploy tx 0xa59f352f...a963
+  fromBlock: "5345785",
+  checkout: "0xa73F4fd8a2E66d8EA14E6A181aB21E96b064F705", // the starter kit's Checkout, demo merchant
   keeper: "",
 };
 
