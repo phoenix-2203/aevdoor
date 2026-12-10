@@ -5,11 +5,12 @@ import { AEVUM, checkoutIntent, depositAddress, intentToParam, readLanderCodeHas
 import { config, overrides } from "./config.js";
 import { publicClient, erc20Abi, tusd8, parseTusd8, connectWallet, plain } from "./chain.js";
 import { door, escape } from "./door.js";
-import { MARK } from "./brand.js";
+import { MARK, setupTheme } from "./brand.js";
 
 const $ = (s) => document.querySelector(s);
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 document.querySelectorAll("[data-mark]").forEach((el) => el.insertAdjacentHTML("afterbegin", MARK));
+setupTheme();
 let landerCodeHash;
 
 function linkFor(intent, label) {

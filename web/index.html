@@ -8,6 +8,7 @@
     <meta name="theme-color" content="#0a0f1f" />
     <meta property="og:title" content="Aevdoor: one plain transfer in, the right contract call out" />
     <meta property="og:description" content="Deposit addresses that pay any Aevum contract when tUSD8 arrives, from any wallet, exchange or AI agent." />
+    <script>try{document.documentElement.dataset.theme=localStorage.getItem("aevdoor-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}catch(e){document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}</script>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <script type="module" src="./src/home.js"></script>
   </head>
@@ -21,6 +22,7 @@
           <a href="#record">Live record</a>
           <a href="#agents">For agents</a>
           <a href="https://github.com/phoenix-2203/aevdoor">GitHub</a>
+          <button class="theme" type="button" data-theme-toggle aria-label="Switch to light mode"></button>
           <a class="pill" href="#make">Make a link</a>
         </nav>
       </header>
@@ -51,30 +53,30 @@
             <title id="flow-t">A real payment through an Aevdoor address</title>
             <desc id="flow-d">1.21 tUSD8 sent as a plain transfer to the address 0x500f…EF27. 1.00 tUSD8 was delivered and paid order 1; 0.20 tUSD8 went back to the payer and 0.01 to the delivery bot.</desc>
             <defs>
-              <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="240" y2="0"><stop offset="0" stop-color="#c9b37e" stop-opacity="0" /><stop offset=".4" stop-color="#c9b37e" /><stop offset="1" stop-color="#f3ead2" /></linearGradient>
-              <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14" /><stop offset=".55" stop-color="#9fb2ff" stop-opacity=".05" /><stop offset="1" stop-color="#fff" stop-opacity=".03" /></linearGradient>
-              <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" stop-color="#fff" stop-opacity=".1" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
+              <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="240" y2="0"><stop offset="0" stop-opacity="0" style="stop-color:var(--d-gold)" /><stop offset=".4" style="stop-color:var(--d-gold)" /><stop offset="1" style="stop-color:var(--d-gold-hi)" /></linearGradient>
+              <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--d-glass-a)" /><stop offset=".55" stop-opacity=".05" style="stop-color:var(--d-glass-b)" /><stop offset="1" style="stop-color:var(--d-glass-b)" stop-opacity=".4" /></linearGradient>
+              <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" style="stop-color:var(--d-sheen)" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
               <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" /></filter>
             </defs>
             <path d="M0 262H240" stroke="url(#beam)" stroke-width="9" filter="url(#glow)" opacity=".45" />
             <path d="M0 262H240" stroke="url(#beam)" stroke-width="2.2" />
-            <path class="pulse" pathLength="100" d="M0 262H240" stroke="#fff8e6" stroke-width="3" stroke-linecap="round" />
-            <rect x="240" y="70" width="100" height="390" rx="5" fill="url(#glass)" stroke="#dfe5f4" stroke-opacity=".7" stroke-width="1.2" />
-            <rect x="232" y="70" width="8" height="390" rx="2" fill="#c9b37e" fill-opacity=".55" />
+            <path class="pulse" pathLength="100" d="M0 262H240" stroke-width="3" stroke-linecap="round" style="stroke:var(--p-in)" />
+            <rect x="240" y="70" width="100" height="390" rx="5" fill="url(#glass)" stroke-opacity=".7" stroke-width="1.2" style="stroke:var(--d-line)" />
+            <rect x="232" y="70" width="8" height="390" rx="2" fill-opacity=".55" style="fill:var(--d-gold)" />
             <path d="M258 70h20l-30 390h-8V300z" fill="url(#sheen)" />
-            <g font-family="Geist Mono, monospace" font-size="17" letter-spacing="1" text-anchor="middle" fill="#dfe5f4">
-              <text x="290" y="118" fill="#c9b37e">0x500f</text><text x="290" y="148" fill-opacity=".8">0a14</text><text x="290" y="178" fill-opacity=".8">3235</text><text x="290" y="208" fill-opacity=".8">0463</text><text x="290" y="238" fill-opacity=".8">3614</text><text x="290" y="268" fill-opacity=".8">8E63</text><text x="290" y="298" fill-opacity=".8">3455</text><text x="290" y="328" fill-opacity=".8">bD21</text><text x="290" y="358" fill-opacity=".8">C8a5</text><text x="290" y="388" fill-opacity=".8">EF27</text>
+            <g font-family="Geist Mono, monospace" font-size="17" letter-spacing="1" text-anchor="middle" style="fill:var(--d-line)">
+              <text x="290" y="118" style="fill:var(--d-gold)">0x500f</text><text x="290" y="148" fill-opacity=".8">0a14</text><text x="290" y="178" fill-opacity=".8">3235</text><text x="290" y="208" fill-opacity=".8">0463</text><text x="290" y="238" fill-opacity=".8">3614</text><text x="290" y="268" fill-opacity=".8">8E63</text><text x="290" y="298" fill-opacity=".8">3455</text><text x="290" y="328" fill-opacity=".8">bD21</text><text x="290" y="358" fill-opacity=".8">C8a5</text><text x="290" y="388" fill-opacity=".8">EF27</text>
             </g>
-            <path d="M340 262c90 0 110-92 220-92h160" stroke="#5fcfa5" stroke-width="9" fill="none" opacity=".16" filter="url(#glow)" />
-            <path d="M340 262c90 0 110-92 220-92h160" stroke="#5fcfa5" stroke-width="2.2" fill="none" />
-            <path d="M340 262c90 0 110 92 220 92h160" stroke="#e9b261" stroke-width="1.6" fill="none" />
-            <path class="pulse split" pathLength="100" d="M340 262c90 0 110-92 220-92h160" stroke="#d9fff0" stroke-width="3" stroke-linecap="round" fill="none" />
-            <path class="pulse split" pathLength="100" d="M340 262c90 0 110 92 220 92h160" stroke="#fff1d6" stroke-width="2.6" stroke-linecap="round" fill="none" />
-            <text x="0" y="220" fill="#98a1bd">a plain transfer</text><text x="0" y="244" fill="#c4cbe0">1.21 tUSD8</text>
-            <text x="430" y="146" fill="#5fcfa5">1.00 delivered · order 1 paid</text>
-            <text x="430" y="388" fill="#e9b261">0.20 returned to the payer</text>
-            <text x="430" y="412" fill="#98a1bd">0.01 to the delivery bot</text>
-            <text x="290" y="490" text-anchor="middle" fill="#98a1bd">the address is the instructions</text>
+            <path d="M340 262c90 0 110-92 220-92h160" stroke-width="9" fill="none" opacity=".16" filter="url(#glow)" style="stroke:var(--go)" />
+            <path d="M340 262c90 0 110-92 220-92h160" stroke-width="2.2" fill="none" style="stroke:var(--go)" />
+            <path d="M340 262c90 0 110 92 220 92h160" stroke-width="1.6" fill="none" style="stroke:var(--back)" />
+            <path class="pulse split" pathLength="100" d="M340 262c90 0 110-92 220-92h160" stroke-width="3" stroke-linecap="round" fill="none" style="stroke:var(--p-go)" />
+            <path class="pulse split" pathLength="100" d="M340 262c90 0 110 92 220 92h160" stroke-width="2.6" stroke-linecap="round" fill="none" style="stroke:var(--p-back)" />
+            <text x="0" y="220" style="fill:var(--mute)">a plain transfer</text><text x="0" y="244" style="fill:var(--soft)">1.21 tUSD8</text>
+            <text x="430" y="146" style="fill:var(--go)">1.00 delivered · order 1 paid</text>
+            <text x="430" y="388" style="fill:var(--back)">0.20 returned to the payer</text>
+            <text x="430" y="412" style="fill:var(--mute)">0.01 to the delivery bot</text>
+            <text x="290" y="490" text-anchor="middle" style="fill:var(--mute)">the address is the instructions</text>
           </svg>
           <figcaption class="mute" style="font-size: 13.5px; margin-top: 4px">
             Order 1 on Aevum testnet: sent in <a href="https://explorer-test.qday.info/tx/0x7bef7ced079f3902b58c4c9df51f9937685f7d4cd410dc31bd91a89ea37c110e">0x7bef…110e</a>, delivered in <a href="https://explorer-test.qday.info/tx/0x239176577b2480188afafb4535f508b29091e7c3e5914c912459961595996381">0x2391…6381</a>.

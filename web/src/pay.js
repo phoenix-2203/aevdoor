@@ -20,9 +20,10 @@ import {
 import { config } from "./config.js";
 import { publicClient, erc20Abi, tusd8, explorerTx, explorerAddress, connectWallet, send, plain } from "./chain.js";
 import { door, escape } from "./door.js";
-import { MARK } from "./brand.js";
+import { MARK, setupTheme } from "./brand.js";
 
 document.querySelectorAll("[data-mark]").forEach((el) => el.insertAdjacentHTML("afterbegin", MARK));
+setupTheme();
 const main = document.querySelector("main");
 const $ = (sel) => main.querySelector(sel);
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
