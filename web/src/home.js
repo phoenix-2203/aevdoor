@@ -20,17 +20,17 @@ function linkFor(intent, label) {
   return new URL(`pay.html?${q}`, location.href).toString();
 }
 
-// Order 1 from the live run (tools/live-run.sh, run 1796899477): its pay page shows the real delivery and refund.
-const RUN = 1796899477n;
+// Order 1 from the v2 live run (tools/live-run.sh, run 1796932592): its pay page shows the real delivery and refund.
+const RUN = 1796932592n;
 const ORDER_1 = checkoutIntent({
-  checkout: "0xa73F4fd8a2E66d8EA14E6A181aB21E96b064F705",
-  orderId: keccak256(toHex(`aevdoor-live-order-1-${RUN}`)),
-  price: 1_000_000n,
+  checkout: "0x10042f6A36562eD085495219C61939d644302286",
+  orderId: keccak256(toHex(`aevdoor-v2-order-1-${RUN}`)),
+  price: 200_000n,
   refundTo: "0xc107Fa271Cb24912Ff8FeA1EDC9e4c7CDF94F9D4",
   keeperFee: 10_000n,
   expiry: RUN + 604_800n,
 });
-const LIVE = config.aevdoor && config.aevdoor.toLowerCase() === "0xf2fdb8800d428a6d713b03c500c7338c12c82ae8";
+const LIVE = config.aevdoor && config.aevdoor.toLowerCase() === "0xf173f2648ba53e11319baf2bbd23331100e596ac";
 const ORDER_1_LINK = LIVE ? linkFor(ORDER_1, "Order 1, from the live run") : null;
 
 // ---------------------------------------------------------------- live facts
@@ -104,7 +104,7 @@ renderSim(false);
 
 // ---------------------------------------------------------------- anatomy: the address, worked out live
 const KNOWN_LANDER = "0xb12357bb6e524b06609e19e236095de806b75ca84a6efefd8079f93d80d3fb38";
-const ORDER_1_ADDR = "0x500f0a143235046336148E633455bD21C8a5EF27";
+const ORDER_1_ADDR = "0xc4065DCada21a1bFe4527AE75e612591DD674Ad6";
 function markChanged(next, prev) {
   return [...next].map((c, i) => (c.toLowerCase() !== (prev[i] ?? "").toLowerCase() ? `<span class="x">${c}</span>` : c)).join("");
 }
@@ -117,7 +117,7 @@ $("#swap-refund").onclick = async () => {
   }
   const fake = "0xBAd0000000000000000000000000000000000001";
   const swapped = { ...ORDER_1, refundTo: getAddress(fake) };
-  const next = depositAddress({ factory: config.aevdoor || "0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8", intent: swapped, landerCodeHash });
+  const next = depositAddress({ factory: config.aevdoor || "0xF173f2648bA53E11319bAF2bBd23331100e596AC", intent: swapped, landerCodeHash });
   $("#seal-addr").innerHTML = markChanged(next, ORDER_1_ADDR);
   $("#fact-refund").textContent = short(fake);
   $("#fact-refund-row").classList.add("changed");

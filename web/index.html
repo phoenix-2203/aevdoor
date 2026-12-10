@@ -86,7 +86,7 @@
                 <path class="sim-pulse" id="p-in" pathLength="100" d="M0 210H250" style="stroke: var(--p-in)" stroke-width="3.2" stroke-linecap="round" />
                 <rect x="250" y="40" width="96" height="340" rx="5" fill="url(#sglass)" style="stroke: var(--d-line)" stroke-opacity=".7" stroke-width="1.2" />
                 <rect x="242" y="40" width="8" height="340" rx="2" style="fill: var(--d-gold)" fill-opacity=".6" />
-                <g class="etch" text-anchor="middle"><text x="298" y="82" style="fill: var(--d-gold)">0x500f</text><text x="298" y="110">0a14</text><text x="298" y="138">3235</text><text x="298" y="166">0463</text><text x="298" y="194">3614</text><text x="298" y="222">8E63</text><text x="298" y="250">3455</text><text x="298" y="278">bD21</text><text x="298" y="306">C8a5</text><text x="298" y="334">EF27</text></g>
+                <g class="etch" text-anchor="middle"><text x="298" y="82" style="fill: var(--d-gold)">0xc406</text><text x="298" y="110">5DCa</text><text x="298" y="138">da21</text><text x="298" y="166">a1bF</text><text x="298" y="194">e452</text><text x="298" y="222">7AE7</text><text x="298" y="250">5e61</text><text x="298" y="278">2591</text><text x="298" y="306">DD67</text><text x="298" y="334">4Ad6</text></g>
                 <path id="r-go" d="M346 210c80 0 96-110 196-110h98" style="stroke: var(--go)" stroke-width="2.2" fill="none" />
                 <path id="r-back" d="M346 210c80 0 96 110 196 110h98" style="stroke: var(--back)" stroke-width="1.8" fill="none" />
                 <path class="sim-pulse" id="p-go" pathLength="100" d="M346 210c80 0 96-110 196-110h98" style="stroke: var(--p-go)" stroke-width="3.2" stroke-linecap="round" fill="none" />
@@ -124,9 +124,9 @@
           <article class="receipt ok">
             <p class="r-tag">Sent to order 1's Aevdoor address</p>
             <p class="r-big">Paid</p>
-            <p class="r-amt num">1.21 <span>tUSD8</span></p>
-            <p class="mute">The same kind of plain transfer. Aevdoor called the Checkout with the order, took exactly the price, and sent 0.20 back.</p>
-            <a class="r-link mono" href="https://explorer-test.qday.info/tx/0x239176577b2480188afafb4535f508b29091e7c3e5914c912459961595996381">0x2391…6381</a>
+            <p class="r-amt num">0.25 <span>tUSD8</span></p>
+            <p class="mute">The same kind of plain transfer. Aevdoor called the Checkout with the order, took exactly the price, and sent 0.04 back.</p>
+            <a class="r-link mono" href="https://explorer-test.qday.info/tx/0x6f38b1fc55c5deaa6e8cf9168b2ba04482a85f80d8969489d59427cc753435a2">0x6f38…35a2</a>
           </article>
         </div>
       </section>
@@ -134,20 +134,21 @@
       <section class="band wrap" id="anatomy" aria-labelledby="anatomy-title">
         <div class="band-head">
           <h2 id="anatomy-title">The address is the instructions.</h2>
-          <p>Six facts are sealed into every Aevdoor address. Change any one of them and the address changes, so nobody can quietly redirect a payment. Try it: the address below is worked out live, in your browser.</p>
+          <p>Seven facts are sealed into every Aevdoor address. Change any one of them and the address changes, so nobody can quietly redirect a payment. Try it: the address below is worked out live, in your browser.</p>
         </div>
         <div class="anatomy">
           <ul class="facts" id="facts">
-            <li><span class="fk">Pays</span><span class="fv mono">Checkout 0xa73F…F705</span></li>
+            <li><span class="fk">Pays</span><span class="fv mono">Checkout 0x1004…2286</span></li>
             <li><span class="fk">With the call</span><span class="fv mono">pay(order 1)</span></li>
-            <li><span class="fk">Needs at least</span><span class="fv mono">1.01 tUSD8</span></li>
+            <li><span class="fk">Needs at least</span><span class="fv mono">0.21 tUSD8</span></li>
+            <li><span class="fk">Delivers at most</span><span class="fv mono">0.21 tUSD8</span></li>
             <li><span class="fk">Delivery fee</span><span class="fv mono">0.01 tUSD8</span></li>
             <li id="fact-refund-row"><span class="fk">Refunds go to</span><span class="fv mono" id="fact-refund">0xc107…F9D4</span></li>
             <li><span class="fk">Works until</span><span class="fv mono">17 Dec 2026</span></li>
           </ul>
           <div class="seal">
             <p class="seal-k">The deposit address</p>
-            <div class="seal-addr mono" id="seal-addr" aria-live="polite">0x500f0a143235046336148E633455bD21C8a5EF27</div>
+            <div class="seal-addr mono" id="seal-addr" aria-live="polite">0xc4065DCada21a1bFe4527AE75e612591DD674Ad6</div>
             <p class="seal-note" id="seal-note">This is order 1's real address on Aevum testnet.</p>
             <div class="actions"><button type="button" class="ghost" id="swap-refund">Swap the refund address</button><button type="button" class="ghost" id="reset-refund" hidden>Put it back</button></div>
           </div>
@@ -186,10 +187,12 @@
             <p class="diff-k">The instructions produce</p>
             <p class="diff-addr mono" id="diff-real" aria-label="0x60A12cA838571277C3A2824E1922B2feC235178D"></p>
             <p class="diff-verdict"><span class="k no"></span><b id="diff-count">–</b> The agent refuses before anything is sent.</p>
+            <p class="diff-k" style="margin-top:16px">If a check were ever skipped, its on-chain allowance refuses too</p>
+            <p class="mute" style="font-size:14.5px;margin-top:4px">A contract the owner never allowed: <a class="mono" href="https://explorer-test.qday.info/tx/0xe6a3e5988d05b89010dbd4892e74217955fd85ccb1ec52bbd40edd1066514095">0xe6a3…4095</a> · over the cap: <a class="mono" href="https://explorer-test.qday.info/tx/0x6c28eaf160e67f26c9033c3b2d54a4a0698ef23bb5c0a38c282325493d37cb82">0x6c28…cb82</a> · after a revoke: <a class="mono" href="https://explorer-test.qday.info/tx/0x79644b506a4de9a6e5c9c79e7ec6664a5f6fc7336f741ca7b8e8733be445c85f">0x7964…c85f</a></p>
             <ul class="limits">
-              <li><b class="num">5</b><span>tUSD8 most per payment</span></li>
-              <li><b class="num">20</b><span>tUSD8 most per day</span></li>
-              <li><b class="num">0</b><span>links trusted without a check</span></li>
+              <li><b class="num">0.50</b><span>tUSD8 most per payment, on chain</span></li>
+              <li><b class="num">1</b><span>tUSD8 most per day, on chain</span></li>
+              <li><b class="num">1</b><span>call for the owner to revoke it</span></li>
             </ul>
           </div>
         </div>
@@ -201,7 +204,7 @@
           <p>Everything on this page has happened on Aevum testnet. Each line links to the transaction on QDay's explorer.</p>
         </div>
         <div class="tally">
-          <div><b class="num">17</b><span>transactions, all confirmed</span></div>
+          <div><b class="num">21</b><span>v2 transactions, every one as expected</span></div>
           <div><b class="num">2</b><span>teams' contracts paid, unchanged</span></div>
           <div><b class="num" id="held">0</b><span>tUSD8 sitting in Aevdoor now</span></div>
           <div><b class="num" id="watching">–</b><span>addresses the delivery bot is watching</span></div>
@@ -209,15 +212,17 @@
         <table class="record">
           <thead><tr><th>What happened</th><th>Result</th><th>Transaction</th></tr></thead>
           <tbody>
-            <tr><td><span class="k in"></span>A plain transfer straight to the Checkout</td><td>Arrived, order not paid</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x751484fd52e19cc0e9afb22d36ea9e3ff25375989949eedce04dcaed567f75a2">0x7514…75a2</a></td></tr>
-            <tr><td><span class="k go"></span>The same kind of transfer to an Aevdoor address</td><td>Order 1 paid, 0.20 returned</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x239176577b2480188afafb4535f508b29091e7c3e5914c912459961595996381">0x2391…6381</a></td></tr>
-            <tr><td><span class="k back"></span>The same address paid again by mistake</td><td>The Checkout refused a second payment, all of it came back</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x5e7928c1781b2e0d46707d00d51d42d40ecf20ea7b095c9573350f7714ef3b92">0x5e79…3b92</a></td></tr>
-            <tr><td><span class="k go"></span>A payer with no tQDAY signed once, without gas</td><td>Order 2 paid</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x5d9ada29f7b9f73e5877adf846d4e715d792b94af2972fa82c7ececc793f1a21">0x5d9a…1a21</a></td></tr>
-            <tr><td><span class="k back"></span>Sent to a link after it expired</td><td>Returned, the Checkout was never called</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x3a3d878c32b3319f7a1b80b70e3b57cf3b87268b0c0652c1f46d4f550dafac5c">0x3a3d…ac5c</a></td></tr>
-            <tr><td><span class="k back"></span>Too little sent, then cancelled by the refund address</td><td>All 0.30 back, no fee</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x68a3c5dc2153a956cdfbfe5c0e2bcee64aae16159834d7d9621ae15d4cb66235">0x68a3…6235</a></td></tr>
-            <tr><td><span class="k go"></span>Another team's live contract, InvoiceLink, unchanged</td><td>Invoice paid by a plain transfer</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x1810ba25c470f089cd5c7eb5f1417a0e7df28b3740cbe3f77f8907a235f5afcc">0x1810…afcc</a></td></tr>
-            <tr><td><span class="k no"></span>An AI agent given an invoice with a swapped address</td><td>Refused, nothing sent</td><td class="tx mono mute">none</td></tr>
-            <tr><td><span class="k go"></span>The same agent given the genuine invoice</td><td>Paid, delivered by the bot 22 blocks later</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x48dbee4e69b01c0a9b8991447909583580b6ab19b24280293be81268e9f011a3">0x48db…11a3</a></td></tr>
+            <tr><td><span class="k in"></span>A plain transfer straight to the Checkout (v1)</td><td>Arrived, order not paid</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x751484fd52e19cc0e9afb22d36ea9e3ff25375989949eedce04dcaed567f75a2">0x7514…75a2</a></td></tr>
+            <tr><td><span class="k go"></span>The same kind of transfer to an Aevdoor address</td><td>Order 1 paid, 0.04 returned</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x6f38b1fc55c5deaa6e8cf9168b2ba04482a85f80d8969489d59427cc753435a2">0x6f38…35a2</a></td></tr>
+            <tr><td><span class="k back"></span>The same address paid again by mistake</td><td>The Checkout refused a second payment, all of it came back</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x977ff50aef589b5cb864101ad9ca52703a9b40e181b324d67f41057938f6a247">0x977f…a247</a></td></tr>
+            <tr><td><span class="k go"></span>A payer with no tQDAY signed once, without gas</td><td>Order 2 paid</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0xc1a85030ed26b6dc003bc9ed37b74ce37d45ecb9890b746259d448e118b3804c">0xc1a8…804c</a></td></tr>
+            <tr><td><span class="k back"></span>Sent to a link after it expired</td><td>Returned, the Checkout was never called</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x3936bbd3cab91e1c2aea7735f91ae771900307bf6fbeb5e9ef1855c54c993323">0x3936…3323</a></td></tr>
+            <tr><td><span class="k back"></span>Too little sent, then cancelled by the refund address</td><td>All 0.05 back, no fee</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0xe61ac5f2bc26deda0dd7ac5f431e15a4aa450e02ea04cce4910b9e3578c828e8">0xe61a…28e8</a></td></tr>
+            <tr><td><span class="k go"></span>Another team's live contract, InvoiceLink, unchanged</td><td>Invoice paid by a plain transfer</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0xce913258d0ec1fd1d0e70a23d5f4eaaa24e6c16b1da6f8fefab183080ee3f9dd">0xce91…f9dd</a></td></tr>
+            <tr><td><span class="k go"></span>An AI agent pays from its on-chain allowance</td><td>Order 5 paid; the agent never held the money</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x8669e74ecc07fde61187706ff0b9689f4424b7b26c9afaa3715a7c4c1978a8be">0x8669…a8be</a></td></tr>
+            <tr><td><span class="k no"></span>The agent tries a contract its owner never allowed</td><td>Refused on chain</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0xe6a3e5988d05b89010dbd4892e74217955fd85ccb1ec52bbd40edd1066514095">0xe6a3…4095</a></td></tr>
+            <tr><td><span class="k no"></span>The agent tries more than its per-payment cap</td><td>Refused on chain</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x6c28eaf160e67f26c9033c3b2d54a4a0698ef23bb5c0a38c282325493d37cb82">0x6c28…cb82</a></td></tr>
+            <tr><td><span class="k no"></span>The agent tries to pay after its owner revoked it</td><td>Refused on chain</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x79644b506a4de9a6e5c9c79e7ec6664a5f6fc7336f741ca7b8e8733be445c85f">0x7964…c85f</a></td></tr>
           </tbody>
         </table>
       </section>
