@@ -6,10 +6,6 @@ Aevdoor gives each payer a deposit address on QDay's Aevum testnet. Whatever tUS
 
 Built for [Aevum Builder Challenge #1](https://dorahacks.io/hackathon/qday/detail). Work in progress: this README grows with the build.
 
-## Credit
-
-Aevdoor is a new, Aevum-native implementation of an idea first built as [Doorstep on Arc](https://github.com/phoenix-2203/doorstep) (October 2026, Arc Microgrants). Every line of code in this repository was written during the challenge's build window.
-
 ## Licence
 
 MIT
