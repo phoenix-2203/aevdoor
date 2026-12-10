@@ -1,0 +1,19 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.24"
+# Aevum testnet runs Shanghai rules: PUSH0 works, TLOAD/MCOPY revert with "invalid opcode"
+# (checked against https://rpc-test.qday.info on 2026-12-10). Never compile for Cancun.
+evm_version = "shanghai"
+optimizer = true
+optimizer_runs = 10_000
+fuzz = { runs = 512 }
+
+[rpc_endpoints]
+aevum = "https://rpc-test.qday.info"
+
+[fmt]
+line_length = 120
