@@ -3,11 +3,13 @@ import { getAddress, isAddress } from "viem";
 // Deployment on Aevum testnet. Filled in after `forge script script/Deploy.s.sol`; any value can be
 // overridden in the URL (?door=, ?from=, ?keeper=, ?checkout=, ?rpc=) to point the site at another
 // deployment, such as a local fork of Aevum for testing.
+// Paused between v1 (0xF2FD...2Ae8, whose intents have no maxAmount) and v2: this build encodes v2
+// intents, so it must not make or pay links against v1. Filled in with v2 once it is deployed.
 const DEPLOYED = {
-  aevdoor: "0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8", // deploy tx 0xa59f352f...a963
-  fromBlock: "5345785",
-  checkout: "0xa73F4fd8a2E66d8EA14E6A181aB21E96b064F705", // the starter kit's Checkout, demo merchant
-  keeper: "https://aevdoor.duckdns.org/api",
+  aevdoor: "",
+  fromBlock: "0",
+  checkout: "",
+  keeper: "",
 };
 
 const q = new URLSearchParams(location.search);
