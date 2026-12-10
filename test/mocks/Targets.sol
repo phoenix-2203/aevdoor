@@ -99,3 +99,49 @@ contract Reenterer {
 
 /// @notice Accepts nothing: has no receive function, used as a refund address that rejects tQDAY.
 contract NoNative {}
+
+/// @notice An escrow that records the caller as the buyer and refunds the buyer. Aevdoor must never
+///         target one: the buyer would be Aevdoor. Used to show the refund can't be stolen.
+contract BuyerEscrow {
+    IERC20 public immutable token;
+    mapping(uint256 => address) public buyer;
+    mapping(uint256 => uint256) public held;
+
+    constructor(IERC20 t) {
+        token = t;
+    }
+
+    function deposit(uint256 id, uint256 amount) external {
+        token.transferFrom(msg.sender, address(this), amount);
+        buyer[id] = msg.sender;
+        held[id] += amount;
+    }
+
+    function refund(uint256 id) external {
+        require(msg.sender == buyer[id], "not buyer");
+        uint256 a = held[id];
+        held[id] = 0;
+        token.transfer(msg.sender, a);
+    }
+}
+
+/// @notice A shop that mints a ticket to whoever pays. Aevdoor must never target one either.
+contract TicketShop {
+    IERC20 public immutable token;
+    mapping(uint256 => address) public ownerOf;
+    uint256 public next;
+
+    constructor(IERC20 t) {
+        token = t;
+    }
+
+    function buy(uint256 price) external {
+        token.transferFrom(msg.sender, address(this), price);
+        ownerOf[++next] = msg.sender;
+    }
+
+    function transferFrom(address from, address to, uint256 id) external {
+        require(msg.sender == ownerOf[id] && from == msg.sender, "not owner");
+        ownerOf[id] = to;
+    }
+}

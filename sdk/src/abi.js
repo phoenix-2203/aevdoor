@@ -85,6 +85,11 @@ export const aevdoorAbi = [
             "internalType": "uint256"
           },
           {
+            "name": "maxAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
             "name": "keeperFee",
             "type": "uint256",
             "internalType": "uint256"
@@ -142,6 +147,11 @@ export const aevdoorAbi = [
           },
           {
             "name": "minAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "maxAmount",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -207,6 +217,11 @@ export const aevdoorAbi = [
             "internalType": "uint256"
           },
           {
+            "name": "maxAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
             "name": "keeperFee",
             "type": "uint256",
             "internalType": "uint256"
@@ -264,6 +279,11 @@ export const aevdoorAbi = [
           },
           {
             "name": "minAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "maxAmount",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -329,6 +349,11 @@ export const aevdoorAbi = [
             "internalType": "uint256"
           },
           {
+            "name": "maxAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
             "name": "keeperFee",
             "type": "uint256",
             "internalType": "uint256"
@@ -386,6 +411,11 @@ export const aevdoorAbi = [
           },
           {
             "name": "minAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "maxAmount",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -470,6 +500,11 @@ export const aevdoorAbi = [
           },
           {
             "name": "minAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "maxAmount",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -669,6 +704,17 @@ export const aevdoorAbi = [
         "name": "selector",
         "type": "bytes4",
         "internalType": "bytes4"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "UnexpectedInflow",
+    "inputs": [
+      {
+        "name": "extra",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ]
   }

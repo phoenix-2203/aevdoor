@@ -23,13 +23,15 @@ export interface Intent {
   amountOffset: number;
   refundTo: Address;
   minAmount: bigint;
+  maxAmount: bigint;
   keeperFee: bigint;
   expiry: bigint;
   ref: Hex;
 }
-export type IntentInput = Omit<Intent, "minAmount" | "keeperFee" | "expiry" | "ref" | "amountOffset"> & {
+export type IntentInput = Omit<Intent, "minAmount" | "maxAmount" | "keeperFee" | "expiry" | "ref" | "amountOffset"> & {
   amountOffset: number | bigint;
   minAmount: bigint | number | string;
+  maxAmount?: bigint | number | string;
   keeperFee: bigint | number | string;
   expiry: bigint | number | string;
   ref?: Hex;
@@ -59,6 +61,7 @@ export declare function callIntent(p: {
   amountArg?: number;
   refundTo: Address;
   minAmount: bigint | number | string;
+  maxAmount?: bigint | number | string;
   keeperFee?: bigint | number | string;
   expiry: bigint | number | string;
   ref?: Hex;
@@ -73,7 +76,7 @@ export declare function verifyDepositAddress(p: {
   factory: Address;
   intent: IntentInput;
   address: string;
-  expect?: { target?: Address; refundTo?: Address; orderId?: Hex; maxAmount?: bigint; maxKeeperFee?: bigint };
+  expect?: { target?: Address; allowedTargets?: Address[]; refundTo?: Address; orderId?: Hex; maxAmount?: bigint; maxKeeperFee?: bigint };
   landerCodeHash?: Hex;
   now?: number | bigint;
 }): { ok: boolean; address?: Address; problems: string[]; explanation?: string };
@@ -98,3 +101,5 @@ export declare function gaslessTransferTypedData(p: {
   landerCodeHash?: Hex;
 }): TypedDataDefinition;
 export { toHex } from "viem";
+
+export declare const REVIEW_RULE: string;

@@ -42,6 +42,17 @@ export const aevum = defineChain({
   testnet: true,
 });
 
+// ------------------------------------------------------------------ which contracts to point at
+
+/**
+ * Every target sees the Aevdoor contract as msg.sender. Only point a link at a contract that settles to
+ * a party fixed in advance (a merchant, an invoice's payee) and gives the caller nothing it could use
+ * later: no NFT or ticket minted to the caller, no escrow buyer role, no deposit credited to the caller.
+ * Anything a target gives Aevdoor can be taken by whoever writes an intent to take it.
+ */
+export const REVIEW_RULE =
+  "Only contracts that pay a party fixed in advance and give the caller no rights (no tickets, NFTs, escrow roles or credited deposits).";
+
 // ------------------------------------------------------------------ intents
 
 /** `amountOffset` value meaning "don't write the amount into the call". Matches Aevdoor.NO_AMOUNT. */
@@ -55,6 +66,7 @@ const INTENT_TUPLE = {
     { name: "amountOffset", type: "uint32" },
     { name: "refundTo", type: "address" },
     { name: "minAmount", type: "uint256" },
+    { name: "maxAmount", type: "uint256" },
     { name: "keeperFee", type: "uint256" },
     { name: "expiry", type: "uint64" },
     { name: "ref", type: "bytes32" },
@@ -86,12 +98,17 @@ export function normalizeIntent(intent) {
   };
   const expiry = big("expiry");
   if (expiry >= 2n ** 64n) throw new TypeError("intent.expiry must fit in uint64");
+  const minAmount = big("minAmount");
+  // Left out, the most a landing delivers is the minimum: anything above it goes back.
+  const maxAmount = intent.maxAmount === undefined || intent.maxAmount === null ? minAmount : big("maxAmount");
+  if (maxAmount >= 2n ** 256n) throw new TypeError("intent.maxAmount must fit in uint256");
   return {
     target: getAddress(intent.target),
     callData: intent.callData.toLowerCase(),
     amountOffset,
     refundTo: getAddress(intent.refundTo),
-    minAmount: big("minAmount"),
+    minAmount,
+    maxAmount,
     keeperFee: big("keeperFee"),
     expiry,
     ref: ref.toLowerCase(),
@@ -150,6 +167,7 @@ export function validateIntent(intent, { factory, token = AEVUM.token, landerCod
   const callBytes = (i.callData.length - 2) / 2;
   if (i.amountOffset !== NO_AMOUNT && i.amountOffset + 32 > callBytes) problems.push("amountOffset is past the end of callData");
   if (i.keeperFee >= i.minAmount) problems.push("keeperFee must be below minAmount");
+  if (i.maxAmount < i.minAmount) problems.push("maxAmount must not be below minAmount");
   return problems;
 }
 
@@ -175,6 +193,7 @@ export function checkoutIntent({ checkout, orderId, price, refundTo, keeperFee =
     amountOffset: NO_AMOUNT,
     refundTo,
     minAmount: p + BigInt(keeperFee),
+    maxAmount: p + BigInt(keeperFee),
     keeperFee,
     expiry,
     ref: ref ?? orderId,
@@ -182,7 +201,7 @@ export function checkoutIntent({ checkout, orderId, price, refundTo, keeperFee =
 }
 
 /** An intent that calls any function, with what arrives (minus the fee) written into one uint256 argument. */
-export function callIntent({ target, abi, functionName, args, amountArg, refundTo, minAmount, keeperFee = 0n, expiry, ref }) {
+export function callIntent({ target, abi, functionName, args, amountArg, refundTo, minAmount, maxAmount, keeperFee = 0n, expiry, ref }) {
   const callData = encodeFunctionData({ abi, functionName, args });
   return normalizeIntent({
     target,
@@ -190,6 +209,7 @@ export function callIntent({ target, abi, functionName, args, amountArg, refundT
     amountOffset: amountArg === undefined ? NO_AMOUNT : amountOffsetForArg(amountArg),
     refundTo,
     minAmount,
+    maxAmount,
     keeperFee,
     expiry,
     ref,
@@ -235,6 +255,9 @@ export function explain(intent, { labels = {} } = {}) {
     lines.push(`Deposits everything that arrives, minus the keeper fee, into ${name(i.target)} (function ${call.selector}).`);
   }
   lines.push(`It waits until at least ${fmt(i.minAmount)} has arrived.`);
+  if (i.amountOffset !== NO_AMOUNT && i.maxAmount < 2n ** 255n) {
+    lines.push(`It delivers at most ${fmt(i.maxAmount - i.keeperFee)}; anything above that goes back.`);
+  }
   lines.push(
     i.keeperFee === 0n
       ? "No delivery fee."
@@ -252,7 +275,8 @@ export function explain(intent, { labels = {} } = {}) {
  * @param {string} p.factory      the Aevdoor contract the agent trusts
  * @param {object} p.intent       the intent the invoice came with
  * @param {string} p.address      the address the invoice says to pay
- * @param {object} [p.expect]     what the payer expects: target, refundTo, orderId, maxAmount, maxKeeperFee
+ * @param {object} [p.expect]     what the payer expects: target, allowedTargets (reviewed contracts
+ *                                 only: see REVIEW_RULE), refundTo, orderId, maxAmount, maxKeeperFee
  * @param {string} [p.landerCodeHash] read from the deployed factory when possible
  */
 export function verifyDepositAddress({ factory, intent, address, expect = {}, landerCodeHash = LANDER_CODE_HASH, now }) {
@@ -270,6 +294,9 @@ export function verifyDepositAddress({ factory, intent, address, expect = {}, la
   problems.push(...validateIntent(i, { factory, landerCodeHash }));
   const call = describeCall(i);
   if (expect.target && getAddress(expect.target) !== i.target) problems.push(`it pays ${i.target}, not ${getAddress(expect.target)}`);
+  if (expect.allowedTargets && !expect.allowedTargets.some((t) => getAddress(t) === i.target)) {
+    problems.push(`it pays ${i.target}, which isn't on the list of reviewed contracts`);
+  }
   if (expect.refundTo && getAddress(expect.refundTo) !== i.refundTo) {
     problems.push(`refunds go to ${i.refundTo}, not ${getAddress(expect.refundTo)}`);
   }
@@ -278,6 +305,9 @@ export function verifyDepositAddress({ factory, intent, address, expect = {}, la
   }
   if (expect.maxAmount !== undefined && i.minAmount > BigInt(expect.maxAmount)) {
     problems.push(`it needs ${fmt(i.minAmount)} before it delivers, more than the expected ${fmt(expect.maxAmount)}`);
+  }
+  if (expect.maxAmount !== undefined && i.amountOffset !== NO_AMOUNT && i.maxAmount > BigInt(expect.maxAmount)) {
+    problems.push(`it could deliver up to ${fmt(i.maxAmount)}, more than the expected ${fmt(expect.maxAmount)}`);
   }
   if (expect.maxKeeperFee !== undefined && i.keeperFee > BigInt(expect.maxKeeperFee)) {
     problems.push(`the delivery fee ${fmt(i.keeperFee)} is above ${fmt(expect.maxKeeperFee)}`);

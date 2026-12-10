@@ -50,6 +50,7 @@ contract AevumForkTest is Test {
         i.amountOffset = door.NO_AMOUNT();
         i.refundTo = refundTo;
         i.minAmount = price + FEE;
+        i.maxAmount = type(uint256).max;
         i.keeperFee = FEE;
         i.expiry = uint64(block.timestamp + 1 days);
         i.ref = orderId;
@@ -97,6 +98,7 @@ contract AevumForkTest is Test {
         i.amountOffset = door.NO_AMOUNT();
         i.refundTo = refundTo;
         i.minAmount = 1e6;
+        i.maxAmount = type(uint256).max;
         i.keeperFee = 0;
         i.expiry = uint64(block.timestamp + 1 days);
         address a = door.addressOf(i);

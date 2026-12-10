@@ -5,7 +5,7 @@ import {Test, Vm} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Aevdoor, AevdoorLander, SafeToken} from "../src/Aevdoor.sol";
 import {MockTUSD8} from "./mocks/MockTUSD8.sol";
-import {SavingsVault, PartialTaker, Reverter, Greedy, GasHog, Reenterer, NoNative} from "./mocks/Targets.sol";
+import {SavingsVault, PartialTaker, Reverter, Greedy, GasHog, Reenterer, NoNative, BuyerEscrow, TicketShop} from "./mocks/Targets.sol";
 import {Checkout} from "./external/Checkout.sol";
 
 /// Runs with `isolate = true` (foundry.toml): every top-level call is its own transaction, as on Aevum,
@@ -38,6 +38,7 @@ contract AevdoorTest is Test {
         i.amountOffset = 36; // selector (4) + beneficiary (32)
         i.refundTo = refundTo;
         i.minAmount = MIN;
+        i.maxAmount = type(uint256).max;
         i.keeperFee = FEE;
         i.expiry = expiry;
         i.ref = keccak256("savings-ada");
@@ -105,11 +106,12 @@ contract AevdoorTest is Test {
         i.amountOffset = type(uint32).max;
         i.refundTo = 0x2222222222222222222222222222222222222222;
         i.minAmount = 5_010_000;
+        i.maxAmount = 5_010_000;
         i.keeperFee = 10_000;
         i.expiry = 1_800_000_000;
         i.ref = 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd;
-        assertEq(Aevdoor(factory).intentHash(i), 0x4b45fc6eaad97091668560764fca222f1383bde9e8ec1cc5807950751a79ebaf);
-        assertEq(Aevdoor(factory).addressOf(i), 0xCF7516C4854bc417E9386e5ceb3Ddce728b68D38);
+        assertEq(Aevdoor(factory).intentHash(i), 0xb05df7704931ab92ca4a913dbcdeea568967f3b427fa7a9c0af37d8a30fe81aa);
+        assertEq(Aevdoor(factory).addressOf(i), 0x805A9fDBBA68EAeC31C228d38C7341Ab9D48dfd6);
     }
 
     // ------------------------------------------------------------------ happy path
@@ -281,7 +283,8 @@ contract AevdoorTest is Test {
 
         Aevdoor.Intent memory i =
             _intentFor(address(checkout), abi.encodeCall(Checkout.pay, (orderId, price)), door.NO_AMOUNT());
-        i.minAmount = price + FEE; // waits until the price and the keeper fee have both arrived
+        i.minAmount = price + FEE;
+        i.maxAmount = type(uint256).max; // waits until the price and the keeper fee have both arrived
         i.ref = orderId;
 
         address a = _pay(i, price); // short by the fee: waits
@@ -305,6 +308,7 @@ contract AevdoorTest is Test {
         Aevdoor.Intent memory i =
             _intentFor(address(checkout), abi.encodeCall(Checkout.pay, (orderId, 2e6)), door.NO_AMOUNT());
         i.minAmount = 2e6 + FEE;
+        i.maxAmount = type(uint256).max;
 
         _pay(i, 2e6 + FEE);
         assertTrue(_land(i));
@@ -513,6 +517,7 @@ contract AevdoorTest is Test {
         Aevdoor.Intent memory i = _intentFor(address(t), abi.encodeCall(PartialTaker.deposit, (0)), 4);
         i.keeperFee = fee;
         i.minAmount = fee + 1;
+        i.maxAmount = type(uint256).max;
         _pay(i, arrived);
         assertTrue(_land(i));
 
@@ -521,5 +526,88 @@ contract AevdoorTest is Test {
         assertEq(token.balanceOf(refundTo), arrived - fee - take, "refund");
         assertEq(token.balanceOf(address(door)), strays, "factory keeps only strays");
         assertEq(token.balanceOf(door.addressOf(i)), 0, "address emptied");
+    }
+
+    // ------------------------------------------------------------------ v2: caller rights and maxAmount
+
+    /// The review's proof of concept: Alice pays an escrow deposit through Aevdoor, so the escrow's buyer
+    /// is Aevdoor. Mallory writes her own intent that calls refund(id) with herself as refundTo. In v1 the
+    /// escrow's 100 tUSD8 refund was counted as Mallory's landing and sent to her. v2 reverts the landing.
+    function test_v2_escrowRefundCantBeStolen() public {
+        address mallory = makeAddr("mallory");
+        BuyerEscrow escrow = new BuyerEscrow(IERC20(address(token)));
+        Aevdoor.Intent memory alice = _intentFor(address(escrow), abi.encodeCall(BuyerEscrow.deposit, (7, 0)), 36);
+        _pay(alice, 100e6 + FEE);
+        assertTrue(_land(alice));
+        assertEq(escrow.buyer(7), address(door), "the escrow's buyer is Aevdoor");
+        assertEq(escrow.held(7), 100e6);
+
+        Aevdoor.Intent memory steal = _intentFor(address(escrow), abi.encodeCall(BuyerEscrow.refund, (7)), door.NO_AMOUNT());
+        steal.refundTo = mallory;
+        steal.minAmount = 2;
+        steal.keeperFee = 0;
+        _pay(steal, 2);
+        vm.expectRevert(abi.encodeWithSelector(Aevdoor.UnexpectedInflow.selector, 100e6));
+        vm.prank(mallory);
+        door.land(steal);
+
+        assertEq(token.balanceOf(mallory), 0, "Mallory gets nothing");
+        assertEq(escrow.held(7), 100e6, "the deposit stays in the escrow");
+        // Mallory can only take back her own 2 units.
+        vm.prank(mallory);
+        assertEq(door.cancel(steal), 2);
+    }
+
+    /// Known limit, kept as a test so it can't be forgotten: anything a target gives the caller belongs to
+    /// Aevdoor, and anyone can write an intent that moves it. Aevdoor can't tell a ticket from an invoice,
+    /// so the rule is in the docs, the SDK, the pay page and the agent: only targets that settle to a party
+    /// fixed in advance and give the caller nothing.
+    function test_v2_knownLimit_rightsGivenToTheCallerCanBeTaken() public {
+        address mallory = makeAddr("mallory");
+        TicketShop shop = new TicketShop(IERC20(address(token)));
+        Aevdoor.Intent memory buy = _intentFor(address(shop), abi.encodeCall(TicketShop.buy, (0)), 4);
+        _pay(buy, 5e6 + FEE);
+        assertTrue(_land(buy));
+        assertEq(shop.ownerOf(1), address(door), "the ticket went to Aevdoor, not the payer");
+
+        Aevdoor.Intent memory take =
+            _intentFor(address(shop), abi.encodeCall(TicketShop.transferFrom, (address(door), mallory, 1)), door.NO_AMOUNT());
+        take.refundTo = mallory;
+        take.minAmount = 1;
+        take.keeperFee = 0;
+        _pay(take, 1);
+        vm.prank(mallory);
+        assertTrue(door.land(take));
+        assertEq(shop.ownerOf(1), mallory, "so never point a link at a contract like this");
+    }
+
+    function test_v2_maxAmountCapsWhatIsDelivered() public {
+        Aevdoor.Intent memory i = _vaultIntent(uint64(block.timestamp + 1 days));
+        i.maxAmount = 2e6;
+        _pay(i, 10e6); // an accidental 5x overpayment
+        assertTrue(_land(i));
+        assertEq(vault.balanceOf(beneficiary), 2e6 - FEE, "delivers at most maxAmount minus the fee");
+        assertEq(token.balanceOf(keeper), FEE);
+        assertEq(token.balanceOf(refundTo), 8e6, "the rest goes back");
+    }
+
+    function test_v2_maxAmountBelowMinimumIsInvalid() public {
+        Aevdoor.Intent memory i = _vaultIntent(uint64(block.timestamp + 1 days));
+        i.maxAmount = i.minAmount - 1;
+        vm.expectRevert(abi.encodeWithSelector(Aevdoor.InvalidIntent.selector, "maxAmount"));
+        door.announce(i);
+    }
+
+    function testFuzz_v2_neverDeliversMoreThanMax(uint256 arrived, uint256 max) public {
+        max = bound(max, MIN, 1e12);
+        arrived = bound(arrived, MIN, 1e12);
+        Aevdoor.Intent memory i = _vaultIntent(uint64(block.timestamp + 1 days));
+        i.maxAmount = max;
+        _pay(i, arrived);
+        assertTrue(_land(i));
+        uint256 cap = arrived < max ? arrived : max;
+        assertEq(vault.balanceOf(beneficiary), cap - FEE);
+        assertEq(token.balanceOf(refundTo), arrived - cap);
+        assertEq(token.balanceOf(address(door)), 0);
     }
 }

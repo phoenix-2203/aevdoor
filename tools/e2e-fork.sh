@@ -14,7 +14,7 @@ HOLDER=0x4551B2a3dE4F43e6613E23edf798Ab4FB0211564 # holds tUSD8 on Aevum testnet
 KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 # anvil's public dev key 0
 ME=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
 MERCHANT=0x000000000000000000000000000000000000bEEF
-SIG="(address,bytes,uint32,address,uint256,uint256,uint64,bytes32)"
+SIG="(address,bytes,uint32,address,uint256,uint256,uint256,uint64,bytes32)"
 cd "$(dirname "$0")/.."
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -42,7 +42,7 @@ send $TUSD8 "transfer(address,uint256)" $ME 20000000 --from $HOLDER --unlocked
 ORDER=$("$BIN/cast" keccak "aevdoor-e2e-order")
 CALL=$("$BIN/cast" calldata "pay(bytes32,uint256)" "$ORDER" 2000000)
 EXPIRY=$(($("$BIN/cast" block --rpc-url $RPC -f timestamp) + 86400))
-INTENT="($CHECKOUT,$CALL,4294967295,$ME,2010000,10000,$EXPIRY,$ORDER)"
+INTENT="($CHECKOUT,$CALL,4294967295,$ME,2010000,2010000,10000,$EXPIRY,$ORDER)"
 ADDR=$("$BIN/cast" call "$DOOR" "addressOf($SIG)(address)" "$INTENT" --rpc-url $RPC)
 echo "deposit address $ADDR"
 M0=$(bal $MERCHANT)

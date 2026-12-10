@@ -18,8 +18,8 @@ const VECTOR_INTENT = {
 };
 
 test("matches the vector asserted in Solidity (test_sdkVector)", () => {
-  assert.equal(door.intentHash(VECTOR_INTENT), "0x4b45fc6eaad97091668560764fca222f1383bde9e8ec1cc5807950751a79ebaf");
-  assert.equal(door.depositAddress({ factory: FACTORY, intent: VECTOR_INTENT }), "0xCF7516C4854bc417E9386e5ceb3Ddce728b68D38");
+  assert.equal(door.intentHash(VECTOR_INTENT), "0xb05df7704931ab92ca4a913dbcdeea568967f3b427fa7a9c0af37d8a30fe81aa");
+  assert.equal(door.depositAddress({ factory: FACTORY, intent: VECTOR_INTENT }), "0x805A9fDBBA68EAeC31C228d38C7341Ab9D48dfd6");
 });
 
 test("bundled LANDER_CODE_HASH matches the current Foundry build", { skip: !existsSync("../out/Aevdoor.sol/AevdoorLander.json") }, () => {

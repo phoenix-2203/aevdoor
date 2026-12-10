@@ -64,6 +64,13 @@ contract AevdoorLander {
 /// Trust model: the payer trusts whoever gave them the intent, exactly as with any invoice or payment
 /// link. Aevdoor keeps no balances between transactions, and a landing only ever spends what that
 /// landing swept in.
+///
+/// Caller rights: every target sees this factory as `msg.sender`, for every intent. So a target must
+/// settle to a party fixed in advance (a merchant, an invoice's payee) and give the caller nothing it
+/// could use later: no NFT or ticket minted to the caller, no escrow buyer role, no deposit credited
+/// to the caller. Anything a target gives this factory can be taken by whoever writes an intent to take
+/// it. Aevdoor refuses the one case it can see, a target sending tUSD8 back to it during a landing
+/// (that landing reverts), and the SDK, pay page and agent only offer reviewed targets.
 contract Aevdoor is IAevdoorToken {
     using SafeToken for address;
 
@@ -91,6 +98,7 @@ contract Aevdoor is IAevdoorToken {
         uint32 amountOffset; // byte offset in callData of a uint256 amount, or NO_AMOUNT
         address refundTo; // gets the money back on bounce or cancel; must not be an exchange address
         uint256 minAmount; // landing waits until at least this much has arrived (token units)
+        uint256 maxAmount; // most a landing delivers plus its fee; anything above goes back (>= minAmount)
         uint256 keeperFee; // flat fee for whoever lands it (token units); must be below minAmount
         uint64 expiry; // after this unix time, anything that arrives goes back to refundTo
         bytes32 ref; // your reference (order or invoice id), emitted with every outcome
@@ -133,6 +141,7 @@ contract Aevdoor is IAevdoorToken {
     error BelowMinimum(uint256 arrived, uint256 minAmount);
     error NotRefundTo();
     error InsufficientGas();
+    error UnexpectedInflow(uint256 extra);
     error Reentrancy();
 
     uint256 private _lock = 1;
@@ -214,8 +223,12 @@ contract Aevdoor is IAevdoorToken {
         if (msg.sender != intent.refundTo) l.fee = intent.keeperFee < l.arrived ? intent.keeperFee : l.arrived;
         if (!l.expired) _deliver(intent, l);
 
-        // Everything this landing brought in that the target didn't take, minus the fee, goes back.
+        // A target may only take tUSD8, never send any to this factory: tokens it sent here would be
+        // counted as this landing's and go to this intent's refundTo, whoever wrote the intent.
         uint256 nowBal = IERC20Min(TOKEN).balanceOf(address(this));
+        if (nowBal > l.tokenBefore + l.arrived) revert UnexpectedInflow(nowBal - l.tokenBefore - l.arrived);
+
+        // Everything this landing brought in that the target didn't take, minus the fee, goes back.
         uint256 owed = nowBal - l.tokenBefore; // >= fee: the target pulled at most arrived - fee
         l.refunded = owed - l.fee;
         if (l.refunded != 0) TOKEN.safeTransfer(intent.refundTo, l.refunded);
@@ -272,6 +285,7 @@ contract Aevdoor is IAevdoorToken {
         }
         // A fee as large as the minimum could swallow a whole deposit.
         if (intent.keeperFee >= intent.minAmount) revert InvalidIntent("keeperFee");
+        if (intent.maxAmount < intent.minAmount) revert InvalidIntent("maxAmount");
     }
 
     /// @dev Moves everything at the deposit address into the factory and measures only this landing's
@@ -295,9 +309,11 @@ contract Aevdoor is IAevdoorToken {
         ok; // ignored on purpose, see above
     }
 
-    /// @dev Approve exactly what's deliverable, call the target, revoke, measure what it took.
+    /// @dev Approve exactly what's deliverable (never more than maxAmount minus the fee), call the target,
+    ///      revoke, measure what it took. Anything above maxAmount stays to be refunded.
     function _deliver(Intent calldata intent, Landing memory l) internal {
-        uint256 amount = l.arrived - l.fee;
+        uint256 cap = l.arrived < intent.maxAmount ? l.arrived : intent.maxAmount;
+        uint256 amount = cap - l.fee;
         bytes memory data = intent.callData;
         if (intent.amountOffset != NO_AMOUNT) {
             uint256 off = intent.amountOffset;
