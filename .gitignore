@@ -6,3 +6,5 @@ node_modules/
 *.log
 .DS_Store
 broadcast/**/dry-run/
+keeper-state.json
+keeper-state.json.tmp

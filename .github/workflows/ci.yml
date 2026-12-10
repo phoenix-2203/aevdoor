@@ -48,3 +48,12 @@ jobs:
           AEVUM_FORK: "1"
       - name: End to end in real transactions on a fork of Aevum (address reuse)
         run: tools/e2e-fork.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Keeper end to end on a fork of Aevum (API, plain transfer, automatic landing)
+        run: |
+          (cd sdk && npm ci)
+          cd keeper && npm ci && npm test
+        env:
+          AEVUM_FORK: "1"
