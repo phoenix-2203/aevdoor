@@ -1,8 +1,8 @@
-<img src="docs/logo.svg" width="64" height="45" alt="" />
+<img src="docs/logo.svg" width="56" height="56" alt="" />
 
 # Aevdoor
 
-**Pay any Aevum contract with a plain Send.**
+**One plain transfer in. The right call out.** Pay any Aevum contract with a plain Send.
 
 Aevdoor gives each payment its own address on QDay's Aevum testnet. Send tUSD8 to it from any wallet, an exchange, or an AI agent that only knows how to transfer, and it pays the contract it was made for: an invoice, a checkout, an escrow. Anything extra goes back, and if the contract refuses or the link has expired, everything goes back. The address is worked out from the payment's instructions, so it can't be pointed anywhere else, and anyone can check what it does before paying it. Aevdoor holds nothing between payments.
 
@@ -16,7 +16,7 @@ Aevdoor gives each payment its own address on QDay's Aevum testnet. Send tUSD8 t
 
 Built for **Aevum Builder Challenge #1** (DoraHacks × QDay). Independent project, not affiliated with or endorsed by QDay.
 
-![A payment link on Aevdoor: the deposit address on an enamel plate, what it does in one sentence, three ways to pay, and live delivery](docs/screenshots/pay.png)
+![A payment link on Aevdoor: the amount, the deposit address etched on a glass door with what it does in one sentence, three ways to pay, and live delivery](docs/screenshots/pay.png)
 
 ---
 
