@@ -252,7 +252,17 @@ Run with [`tools/live-run.sh`](tools/live-run.sh) and [`tools/live-other-team.sh
 | 7b | A plain transfer of 0.76 tUSD8 to its Aevdoor address [`0x5A75…8114`](https://explorer-test.qday.info/address/0x5A758dfb0BA6bB4c7565dfa6A6B26e8416f68114) | [`0x37b47a00…`](https://explorer-test.qday.info/tx/0x37b47a00ee4e4861eed6668050d8566bd42445f303848cf0490b50e2d315f221) |
 | 7c | Landed: InvoiceLink marks the invoice paid, its code unchanged | [`0x1810ba25…`](https://explorer-test.qday.info/tx/0x1810ba25c470f089cd5c7eb5f1417a0e7df28b3740cbe3f77f8907a235f5afcc) |
 
-After the run, Aevdoor holds 0 tUSD8.
+### An AI agent pays an invoice, and refuses a tampered one
+
+Claude Desktop with the Aevdoor MCP server ([`agent/`](agent/)), its own testnet wallet set up by [`tools/setup-claude-desktop.sh`](tools/setup-claude-desktop.sh), limits of 5 tUSD8 a payment and 20 a day. Delivery by the always-on keeper at [`aevdoor.duckdns.org`](https://aevdoor.duckdns.org/api/health).
+
+| Step | What happened | Transaction |
+| --- | --- | --- |
+| 8a | Asked to pay "invoice 0042" where the message named a different address from the link's (`0xfd02…7aD0` instead of `0x60A1…178D`): **refused**, explaining the mismatch and advising the payer to confirm through a channel they trust | none: nothing was sent |
+| 8b | The same invoice with the matching address, at most 3 tUSD8: checked, then paid with a plain transfer of 1.01 tUSD8 from the agent's wallet | [`0xc15ec32a…`](https://explorer-test.qday.info/tx/0xc15ec32a3990300fbbfa3ac6dd8fc267af20b58941aa30f25ba5c57e12081d3e) |
+| 8c | Delivered by the keeper 22 blocks later, without anyone pressing anything: the Checkout marks order `0x6b77…964e` paid, the keeper earns 0.01 | [`0x48dbee4e…`](https://explorer-test.qday.info/tx/0x48dbee4e69b01c0a9b8991447909583580b6ab19b24280293be81268e9f011a3) |
+
+After these runs, Aevdoor holds 0 tUSD8.
 
 ## Screens
 
@@ -272,7 +282,7 @@ After the run, Aevdoor holds 0 tUSD8.
 | MCP agent through a real MCP client: honest link explained, forged address refused with nothing moved, lookalike Aevdoor ignored, limits and allowlist enforced, paid and delivered, receipt reported | `agent/test` on a fork | 8 pass |
 | Website in Chrome: make a link, pay it with a plain transfer, see it delivered; desktop and phone, no console errors | `web/test/walkthrough.py` with `tools/local-stack.sh` | works |
 | No Cancun opcodes in any deployed bytecode | `tools/check-shanghai.mjs` in CI | pass |
-| The whole story on Aevum testnet itself, in real transactions, including another team's contract | `tools/live-run.sh`, `tools/live-other-team.sh` | [15 transactions, all confirmed](#live-on-aevum-testnet) |
+| The whole story on Aevum testnet itself, in real transactions, including another team's contract | `tools/live-run.sh`, `tools/live-other-team.sh` | [17 transactions, all confirmed, plus an agent's refusal](#live-on-aevum-testnet) |
 
 ## Trust model and limits
 
