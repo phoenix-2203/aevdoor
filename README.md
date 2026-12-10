@@ -256,7 +256,7 @@ Everything below can be checked on the [Aevum explorer](https://explorer-test.qd
 
 ### v2: the whole story, in real transactions (10 December 2026, blocks 5,362,060–5,362,270)
 
-Run with [`tools/live-run.sh`](tools/live-run.sh) and [`tools/live-other-team.sh`](tools/live-other-team.sh) from the deployer's wallet, which is also the demo merchant, every refund address and the allowance's owner. Each step is checked by the script. All 21 transactions are confirmed on chain; 7a, 7b and 7d are refusals and fail on purpose.
+Run with [`tools/live-run.sh`](tools/live-run.sh) and [`tools/live-other-team.sh`](tools/live-other-team.sh) from the deployer's wallet, which is also the demo merchant, every refund address and the allowance's owner. Each step is checked by the script. All 21 transactions are confirmed on chain; 7a, 7b and 7d are refusals and fail on purpose. Rows 9a and 9b were made afterwards from Claude Desktop, through the MCP agent, by a person approving the payment in chat.
 
 | Step | What happened | Transaction |
 | --- | --- | --- |
@@ -281,6 +281,8 @@ Run with [`tools/live-run.sh`](tools/live-run.sh) and [`tools/live-other-team.sh
 | 8a | An invoice created on [InvoiceLink](https://github.com/gempal007/invoicelink), another team's live contract (0.15 tUSD8) | [`0x434339bb…`](https://explorer-test.qday.info/tx/0x434339bb2bb8d9e9898df18e39926753b15f23da37d8e69c50a83353e135e69e) |
 | 8b | A plain transfer of 0.16 tUSD8 to its Aevdoor address [`0x84c6…D041`](https://explorer-test.qday.info/address/0x84c6cfeD5dA0A685F0f60fD3E84f12ABeBA1D041) | [`0xbd691b89…`](https://explorer-test.qday.info/tx/0xbd691b89047f61138ccfe86d78f6275cc4d8404111f159cd1f9de632adc4dce0) |
 | 8c | Landed: InvoiceLink marks the invoice paid, its code unchanged | [`0xce913258…`](https://explorer-test.qday.info/tx/0xce913258d0ec1fd1d0e70a23d5f4eaaa24e6c16b1da6f8fefab183080ee3f9dd) |
+| 9a | **Claude Desktop pays through the MCP agent:** a user asks Claude to check invoice 0042, Claude shows the check, the user says yes, and the agent pays 0.21 tUSD8 from its on-chain allowance. In the same session it refused a forged copy of the invoice and an over-limit 0.61 invoice | [`0xd08bf482…`](https://explorer-test.qday.info/tx/0xd08bf4828e3a6694af7f2149534a0517eb82586aa0ef9184693216defcfec1ce) |
+| 9b | Delivered by the keeper six blocks later: order `0x8682…7b6d` paid | [`0x96a5523c…`](https://explorer-test.qday.info/tx/0x96a5523cb28b44cd1572d771b8f9cdf86916a760a283039d2341e9cbd4c6b17a) |
 
 After the run, Aevdoor v2 holds 0 tUSD8.
 
@@ -348,7 +350,7 @@ After these runs, Aevdoor v1 holds 0 tUSD8.
 | MCP agent through a real MCP client: honest link explained, forged address refused with nothing moved, lookalike Aevdoor ignored, limits and allowlist enforced, paid and delivered, receipt reported; paying from the on-chain allowance, refusing before sending when the chain would refuse, refusing links that refund someone else, refusing after a revoke; a damaged link refused with a plain reason, a payment found from its address alone (on chain or from the keeper), and a keeper answering with a different payment not believed | `agent/test` on a fork | 16 pass |
 | Website in Chrome: make a link, pay it with a plain transfer, see it delivered; desktop and phone, no console errors | `web/test/walkthrough.py` with `tools/local-stack.sh` | works |
 | No Cancun opcodes in any deployed bytecode | `tools/check-shanghai.mjs` in CI | pass |
-| The whole story on Aevum testnet itself, in real transactions, including another team's contract and the agent's on-chain refusals | `tools/live-run.sh`, `tools/live-other-team.sh` | [21 v2 transactions and 17 v1, all as expected](#live-on-aevum-testnet) |
+| The whole story on Aevum testnet itself, in real transactions, including another team's contract and the agent's on-chain refusals | `tools/live-run.sh`, `tools/live-other-team.sh` | [21 v2 transactions and 17 v1, all as expected, plus a payment made from Claude Desktop](#live-on-aevum-testnet) |
 | Source of every deployed contract matches this repository | QDay's explorer (Blockscout) | [verified](https://explorer-test.qday.info/address/0xF173f2648bA53E11319bAF2bBd23331100e596AC?tab=contract) |
 
 ## Trust model and limits
