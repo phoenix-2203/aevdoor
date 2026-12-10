@@ -7,7 +7,7 @@ const DEPLOYED = {
   aevdoor: "0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8", // deploy tx 0xa59f352f...a963
   fromBlock: "5345785",
   checkout: "0xa73F4fd8a2E66d8EA14E6A181aB21E96b064F705", // the starter kit's Checkout, demo merchant
-  keeper: "",
+  keeper: "https://aevdoor.duckdns.org/api",
 };
 
 const q = new URLSearchParams(location.search);
