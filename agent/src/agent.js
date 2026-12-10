@@ -20,6 +20,15 @@ const LANDED = getAbiItem({ abi: aevdoorAbi, name: "Landed" });
 const BOUNCED = getAbiItem({ abi: aevdoorAbi, name: "Bounced" });
 const fmt = (v) => `${formatUnits(BigInt(v), AEVUM.tokenDecimals)} tUSD8`;
 
+const INTENT_INPUT = aevdoorAbi.find((x) => x.type === "function" && x.name === "announce").inputs[0];
+const allowanceAbi = [
+  { type: "function", name: "pay", stateMutability: "nonpayable", inputs: [INTENT_INPUT, { name: "amount", type: "uint256" }], outputs: [{ type: "address" }] },
+  { type: "function", name: "owner", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+  { type: "function", name: "agent", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+  { type: "function", name: "allowedTarget", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "bool" }] },
+  { type: "function", name: "remaining", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }, { type: "uint256" }] },
+];
+
 /**
  * Reads the intent out of a payment link (a full pay-page URL or the bare `i` value). The link's own
  * `door` parameter is deliberately ignored: the agent only trusts the Aevdoor its operator configured,
@@ -41,8 +50,13 @@ export function parseLink(link) {
  * tUSD8 `transfer`, so it needs no ABI or approval for the contract being paid.
  *
  * limits: { maxPerPayment, dailyCap } in token units, allowedTargets: optional address list.
+ * allowance: optional AevdoorAllowance address. With it, the money sits in that contract, not in the
+ * agent's wallet, and the chain enforces the limits: allowed contracts, refunds to the owner, a
+ * per-payment cap, a daily cap, an expiry and revocation. The checks here run first, to explain a
+ * refusal before anything is sent.
  */
-export function createAgent({ publicClient, walletClient, factory, limits = {}, now = () => Math.floor(Date.now() / 1000) }) {
+export function createAgent({ publicClient, walletClient, factory, allowance, limits = {}, now = () => Math.floor(Date.now() / 1000) }) {
+  const allow = allowance ? getAddress(allowance) : null;
   const door = getAddress(factory);
   const maxPerPayment = limits.maxPerPayment ?? parseUnits("5", 6);
   const dailyCap = limits.dailyCap ?? parseUnits("20", 6);
@@ -64,7 +78,24 @@ export function createAgent({ publicClient, walletClient, factory, limits = {}, 
     const problems = [...fromIntent.problems];
     if (allowed && !allowed.has(intent.target)) problems.push(`the operator hasn't allowed payments to ${intent.target}`);
     if (intent.minAmount > maxPerPayment) problems.push(`it needs ${fmt(intent.minAmount)}, above the per-payment limit of ${fmt(maxPerPayment)}`);
+    let onchain = null;
+    if (allow) {
+      const [owner, agentAddr, targetOk, [thisPayment, today], held] = await Promise.all([
+        publicClient.readContract({ address: allow, abi: allowanceAbi, functionName: "owner" }),
+        publicClient.readContract({ address: allow, abi: allowanceAbi, functionName: "agent" }),
+        publicClient.readContract({ address: allow, abi: allowanceAbi, functionName: "allowedTarget", args: [intent.target] }),
+        publicClient.readContract({ address: allow, abi: allowanceAbi, functionName: "remaining" }),
+        publicClient.readContract({ address: AEVUM.token, abi: erc20Abi, functionName: "balanceOf", args: [allow] }),
+      ]);
+      onchain = { owner, thisPayment, today, held };
+      if (walletClient && getAddress(agentAddr) !== getAddress(walletClient.account.address)) problems.push("the on-chain allowance has revoked this agent (or names another one)");
+      if (!targetOk) problems.push(`the on-chain allowance doesn't allow payments to ${intent.target}`);
+      if (getAddress(intent.refundTo) !== getAddress(owner)) problems.push(`refunds would go to ${intent.refundTo}, but the allowance only pays links that refund its owner ${owner}`);
+      if (intent.minAmount > thisPayment) problems.push(`it needs ${fmt(intent.minAmount)}, but the allowance permits at most ${fmt(thisPayment)} right now`);
+      if (held < intent.minAmount) problems.push(`the allowance holds ${fmt(held)}, less than ${fmt(intent.minAmount)}`);
+    }
     return {
+      onchain,
       ok: problems.length === 0,
       problems,
       depositAddress: fromIntent.address,
@@ -85,6 +116,7 @@ export function createAgent({ publicClient, walletClient, factory, limits = {}, 
       return {
         ok: c.ok,
         verdict: c.ok ? `Safe to pay: send ${fmt(c.amountDue)} to ${c.depositAddress}.` : `Don't pay: ${c.problems.join("; ")}.`,
+        ...(c.onchain ? { onChainLimits: `allowance ${allow}: up to ${fmt(c.onchain.thisPayment)} for this payment, ${fmt(c.onchain.today)} left today, holds ${fmt(c.onchain.held)}; refunds go to ${c.onchain.owner}` } : {}),
         explanation: c.explanation,
         depositAddress: c.depositAddress,
         amountDue: fmt(c.amountDue),
@@ -93,7 +125,7 @@ export function createAgent({ publicClient, walletClient, factory, limits = {}, 
       };
     },
 
-    /** Checks, then pays with one plain tUSD8 transfer. Refuses with reasons instead of paying. */
+    /** Checks, then pays: from the on-chain allowance when there is one, else with one plain transfer. */
     async pay({ link, address, expectedAmount, expectedTarget }) {
       if (!walletClient) return { paid: false, reason: "this agent has no wallet configured (watch-only)" };
       const c = await check({ link, address, expectedAmount, expectedTarget });
@@ -103,21 +135,39 @@ export function createAgent({ publicClient, walletClient, factory, limits = {}, 
       if (today + c.amountDue > dailyCap) {
         return { paid: false, reason: `refused: ${fmt(c.amountDue)} would go past today's limit of ${fmt(dailyCap)} (spent ${fmt(today)})` };
       }
-      const balance = await publicClient.readContract({ address: AEVUM.token, abi: erc20Abi, functionName: "balanceOf", args: [walletClient.account.address] });
-      if (balance < c.amountDue) return { paid: false, reason: `the agent's wallet holds ${fmt(balance)}, less than ${fmt(c.amountDue)}` };
+      if (!allow) {
+        const balance = await publicClient.readContract({ address: AEVUM.token, abi: erc20Abi, functionName: "balanceOf", args: [walletClient.account.address] });
+        if (balance < c.amountDue) return { paid: false, reason: `the agent's wallet holds ${fmt(balance)}, less than ${fmt(c.amountDue)}` };
+      }
       spent.set(day, today + c.amountDue); // reserve before sending, so two calls can't both pass the cap
       try {
-        const hash = await walletClient.writeContract({
-          address: AEVUM.token,
-          abi: erc20Abi,
-          functionName: "transfer",
-          args: [c.depositAddress, c.amountDue],
-          type: "legacy",
-          chain: walletClient.chain,
-        });
+        const hash = allow
+          ? await walletClient.writeContract({
+              address: allow,
+              abi: allowanceAbi,
+              functionName: "pay",
+              args: [c.intent, c.amountDue],
+              type: "legacy",
+              chain: walletClient.chain,
+            })
+          : await walletClient.writeContract({
+              address: AEVUM.token,
+              abi: erc20Abi,
+              functionName: "transfer",
+              args: [c.depositAddress, c.amountDue],
+              type: "legacy",
+              chain: walletClient.chain,
+            });
         const receipt = await publicClient.waitForTransactionReceipt({ hash });
-        if (receipt.status !== "success") throw new Error(`transfer reverted in ${hash}`);
-        return { paid: true, transferTx: hash, depositAddress: c.depositAddress, amount: fmt(c.amountDue), next: "Delivery follows within seconds; ask for payment_status to see the receipt." };
+        if (receipt.status !== "success") throw new Error(`payment reverted in ${hash}`);
+        return {
+          paid: true,
+          transferTx: `${AEVUM.explorer}/tx/${hash}`,
+          paidFrom: allow ? `the on-chain allowance ${allow} (limits enforced by the contract)` : "the agent's wallet",
+          depositAddress: c.depositAddress,
+          amount: fmt(c.amountDue),
+          next: "Delivery follows within seconds; ask for payment_status to see the receipt.",
+        };
       } catch (e) {
         spent.set(day, today); // nothing was sent
         return { paid: false, reason: e.shortMessage ?? e.message };

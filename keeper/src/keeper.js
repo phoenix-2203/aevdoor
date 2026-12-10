@@ -211,7 +211,7 @@ export class Keeper {
     const entry = this.get(to);
     if (!entry) throw new Error("not a deposit address this keeper watches; register the intent first");
     const v = BigInt(value);
-    if (v <= 0n || v > entry.intent.minAmount * 10n) throw new Error("amount out of range for this intent");
+    if (v <= 0n || v > entry.intent.maxAmount) throw new Error("amount above what this intent accepts");
     const now = BigInt(Math.floor(Date.now() / 1000));
     if (BigInt(validBefore) > now + 86_400n) throw new Error("authorization must expire within a day");
     if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) throw new Error("signature must be 65 bytes of hex");

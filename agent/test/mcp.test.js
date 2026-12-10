@@ -30,7 +30,7 @@ const erc20 = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
 ];
 
-let anvil, chain, pc, factory, checkout, keeper, client, watchOnly, fromBlock;
+let anvil, chain, pc, factory, checkout, keeper, client, watchOnly, fromBlock, allowance, allowClient, tc;
 const deploy = (contract, args) =>
   getAddress(execFileSync("forge", ["create", contract, "--rpc-url", RPC, "--private-key", DEV0, "--broadcast", "--legacy", "--constructor-args", ...args], { cwd: ROOT, encoding: "utf8" }).match(/Deployed to: (0x[0-9a-fA-F]{40})/)[1]);
 const balance = (who) => pc.readContract({ address: AEVUM.token, abi: erc20, functionName: "balanceOf", args: [who] });
@@ -63,7 +63,7 @@ before(async () => {
   factory = deploy("src/Aevdoor.sol:Aevdoor", [AEVUM.token]);
   checkout = deploy("test/external/Checkout.sol:Checkout", [AEVUM.token, MERCHANT]);
   fromBlock = await pc.getBlockNumber();
-  const tc = createTestClient({ mode: "anvil", chain, transport: http(RPC) });
+  tc = createTestClient({ mode: "anvil", chain, transport: http(RPC) });
   await tc.impersonateAccount({ address: HOLDER });
   await tc.setBalance({ address: HOLDER, value: 10n ** 20n });
   const holder = createWalletClient({ account: HOLDER, chain, transport: http(RPC) });
@@ -79,6 +79,14 @@ before(async () => {
   });
   client = await mcpClientFor(agent);
   watchOnly = await mcpClientFor(createAgent({ publicClient: pc, factory }));
+
+  // The on-chain allowance: owned by REFUND (so links refunding REFUND are payable), 2 per payment, 3 a day.
+  const expiry = String((await pc.getBlock()).timestamp + 7n * 86_400n);
+  allowance = deploy("src/AevdoorAllowance.sol:AevdoorAllowance", [factory, REFUND, AGENT.address, "2000000", "3000000", expiry, `[${checkout}]`]);
+  await pc.waitForTransactionReceipt({ hash: await holder.writeContract({ address: AEVUM.token, abi: erc20, functionName: "transfer", args: [allowance, 5_000_000n], type: "legacy" }) });
+  allowClient = await mcpClientFor(
+    createAgent({ publicClient: pc, walletClient: createWalletClient({ account: AGENT, chain, transport: http(RPC) }), factory, allowance, limits: { maxPerPayment: parseUnits("5", 6), dailyCap: parseUnits("20", 6) } }),
+  );
 });
 
 after(() => anvil?.kill());
@@ -151,4 +159,48 @@ test("watch-only: explains and reports, never pays", { skip: !RUN }, async () =>
   const intent = await order("agent-watch", 1_000_000n);
   assert.equal((await call(watchOnly, "explain_payment", { link: link(intent) })).ok, true);
   assert.match((await call(watchOnly, "pay", { link: link(intent) })).reason, /watch-only/);
+});
+
+// ------------------------------------------------------------------ the on-chain allowance
+
+test("allowance: pays from the contract, not the agent's wallet, and the keeper delivers", { skip: !RUN }, async () => {
+  const intent = await order("allow-1", 1_000_000n);
+  keeper.register(intent, "test");
+  const before = await balance(AGENT.address);
+  const r = await call(allowClient, "pay", { link: link(intent) });
+  assert.equal(r.paid, true, r.reason);
+  assert.match(r.paidFrom, /on-chain allowance/);
+  assert.equal(await balance(AGENT.address), before, "the agent's own tUSD8 is untouched");
+  assert.equal(await balance(allowance), 5_000_000n - 1_010_000n);
+  assert.equal((await keeper.tick()).length, 1);
+  assert.equal(await pc.readContract({ address: checkout, abi: checkoutAbi, functionName: "isPaid", args: [keccak256(toHex("allow-1"))] }), true);
+});
+
+test("allowance: refuses before sending when the chain's cap would refuse", { skip: !RUN }, async () => {
+  const intent = await order("allow-big", 2_500_000n);
+  const e = await call(allowClient, "explain_payment", { link: link(intent) });
+  assert.equal(e.ok, false);
+  assert.match(e.problems.join(" "), /permits at most/);
+  const r = await call(allowClient, "pay", { link: link(intent) });
+  assert.equal(r.paid, false);
+  assert.equal(await balance(allowance), 5_000_000n - 1_010_000n, "nothing moved");
+});
+
+test("allowance: refuses a link whose refunds would go to someone else", { skip: !RUN }, async () => {
+  const intent = checkoutIntent({ checkout, orderId: keccak256(toHex("allow-elsewhere")), price: 500_000n, refundTo: ATTACKER, keeperFee: 10_000n, expiry: (await pc.getBlock()).timestamp + 86_400n });
+  const r = await call(allowClient, "pay", { link: link(intent) });
+  assert.equal(r.paid, false);
+  assert.match(r.reason, /only pays links that refund its owner/);
+});
+
+test("allowance: after the owner revokes, the agent can't pay", { skip: !RUN }, async () => {
+  await tc.impersonateAccount({ address: REFUND });
+  await tc.setBalance({ address: REFUND, value: 10n ** 18n });
+  const owner = createWalletClient({ account: REFUND, chain, transport: http(RPC) });
+  const revokeAbi = [{ type: "function", name: "revoke", stateMutability: "nonpayable", inputs: [], outputs: [] }];
+  await pc.waitForTransactionReceipt({ hash: await owner.writeContract({ address: allowance, abi: revokeAbi, functionName: "revoke", type: "legacy" }) });
+  const intent = await order("allow-after-revoke", 500_000n);
+  const r = await call(allowClient, "pay", { link: link(intent) });
+  assert.equal(r.paid, false);
+  assert.match(r.reason, /revoked/);
 });

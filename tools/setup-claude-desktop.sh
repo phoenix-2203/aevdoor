@@ -5,13 +5,16 @@
 # - creates a new wallet for the agent (or keeps the one already configured) and writes its key
 #   straight into Claude Desktop's config: the key is never printed
 # - backs up the existing config and keeps every other MCP server in it
-# Then fund the printed address with a little tQDAY and tUSD8, and restart Claude Desktop.
+# Then fund the printed address with a little tQDAY (for gas), and restart Claude Desktop. With ALLOWANCE set,
+# the money sits in that on-chain allowance and the chain enforces the agent's limits; without it, the
+# agent pays from its own wallet, which then needs tUSD8 too.
 # Aevum testnet only: the agent's wallet should never hold anything of value.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIG="${CLAUDE_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"
-AEVDOOR="${AEVDOOR:-0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8}"
+AEVDOOR="${AEVDOOR:?set AEVDOOR to the Aevdoor v2 contract}"
+ALLOWANCE="${ALLOWANCE:-}"
 NODE="$(command -v node || true)"
 
 if [ "$(uname)" != "Darwin" ] && [ -z "${CLAUDE_CONFIG:-}" ]; then
@@ -30,7 +33,7 @@ mkdir -p "$(dirname "$CONFIG")"
 [ -f "$CONFIG" ] && cp "$CONFIG" "$CONFIG.bak-before-aevdoor-$(date +%Y%m%d%H%M%S)"
 
 cd "$REPO/agent"
-CONFIG="$CONFIG" AEVDOOR="$AEVDOOR" NODE_BIN="$NODE" ENTRY="$REPO/agent/src/index.js" "$NODE" --input-type=module -e '
+CONFIG="$CONFIG" AEVDOOR="$AEVDOOR" ALLOWANCE="$ALLOWANCE" NODE_BIN="$NODE" ENTRY="$REPO/agent/src/index.js" "$NODE" --input-type=module -e '
 import fs from "node:fs";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 const path = process.env.CONFIG;
@@ -42,7 +45,13 @@ const key = /^0x[0-9a-fA-F]{64}$/.test(old ?? "") ? old : generatePrivateKey();
 cfg.mcpServers.aevdoor = {
   command: process.env.NODE_BIN,
   args: [process.env.ENTRY],
-  env: { AEVDOOR: process.env.AEVDOOR, AGENT_PRIVATE_KEY: key, MAX_PER_PAYMENT: "5", DAILY_CAP: "20" },
+  env: {
+    AEVDOOR: process.env.AEVDOOR,
+    AGENT_PRIVATE_KEY: key,
+    ...(process.env.ALLOWANCE ? { ALLOWANCE: process.env.ALLOWANCE } : {}),
+    MAX_PER_PAYMENT: process.env.ALLOWANCE ? "0.5" : "5",
+    DAILY_CAP: process.env.ALLOWANCE ? "1" : "20",
+  },
 };
 fs.writeFileSync(path, JSON.stringify(cfg, null, 2) + "\n", { mode: 0o600 });
 fs.chmodSync(path, 0o600);

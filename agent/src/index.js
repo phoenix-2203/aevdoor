@@ -11,6 +11,8 @@
 //   MAX_PER_PAYMENT     tUSD8, default 5
 //   DAILY_CAP           tUSD8, default 20
 //   ALLOWED_CONTRACTS   optional comma-separated list: only these contracts may be paid
+//   ALLOWANCE           optional AevdoorAllowance: the money sits there and the chain enforces the limits
+//                       (allowed contracts, refunds to the owner, per-payment and daily caps, expiry, revoke)
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createPublicClient, createWalletClient, http, parseUnits } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -34,6 +36,7 @@ const agent = createAgent({
   publicClient,
   walletClient,
   factory: process.env.AEVDOOR,
+  allowance: process.env.ALLOWANCE || undefined,
   limits: {
     maxPerPayment: parseUnits(process.env.MAX_PER_PAYMENT ?? "5", 6),
     dailyCap: parseUnits(process.env.DAILY_CAP ?? "20", 6),
@@ -42,5 +45,5 @@ const agent = createAgent({
 });
 
 // stdout carries the MCP protocol; logs go to stderr.
-console.error(`aevdoor MCP server: Aevdoor ${agent.factory} on chain ${chainId}, ${walletClient ? `paying from ${walletClient.account.address}` : "watch-only"}`);
+console.error(`aevdoor MCP server: Aevdoor ${agent.factory} on chain ${chainId}, ${walletClient ? (process.env.ALLOWANCE ? `agent ${walletClient.account.address} paying from allowance ${process.env.ALLOWANCE}` : `paying from ${walletClient.account.address}`) : "watch-only"}`);
 await createMcpServer(agent).connect(new StdioServerTransport());
