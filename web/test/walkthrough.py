@@ -20,22 +20,22 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append(str(e)))
 
     pg.goto(SITE)
-    pg.wait_for_selector(".plate", timeout=20000)
+    pg.wait_for_function("document.querySelector('#live').textContent.includes('Block')", timeout=30000)
     pg.screenshot(path="shots/home.png", full_page=True)
 
     pg.fill("#what", "Logo design, invoice 0042")
     pg.fill("#price", "2.5")
     pg.fill("#refund", PAYER)
-    pg.click("button[type=submit]")
-    pg.wait_for_selector("#made .plate", timeout=20000)
+    pg.click("#make-btn")
+    pg.wait_for_selector("#made .door", timeout=20000)
     pg.wait_for_function("document.querySelector('#watch') && document.querySelector('#watch').textContent.length > 0", timeout=20000)
     print("watch:", pg.text_content("#watch"))
-    link = pg.text_content("#made .mono").strip()
+    link = pg.text_content("#made-link").strip()
     pg.screenshot(path="shots/made.png", full_page=True)
 
     pg.goto(link)
     pg.wait_for_selector("#steps li", timeout=20000)
-    addr = pg.text_content("#addr").strip()
+    addr = pg.get_attribute("#door .addr", "aria-label").split()[-1]
     print("h1:", pg.text_content("h1"), "| deposit:", addr)
     pg.screenshot(path="shots/pay.png", full_page=True)
 

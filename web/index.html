@@ -3,61 +3,263 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Aevdoor: pay any Aevum contract with a plain Send</title>
-    <meta name="description" content="Deposit addresses that pay an invoice, a checkout or an escrow on QDay's Aevum when tUSD8 arrives, from any wallet, exchange or AI agent." />
+    <title>Aevdoor: one plain transfer in, the right contract call out</title>
+    <meta name="description" content="Aevdoor addresses carry their contract call inside them. Send tUSD8 from any wallet, exchange or AI agent on QDay's Aevum, and the invoice, checkout or escrow is paid. Whatever can't be used comes back." />
+    <meta name="theme-color" content="#0a0f1f" />
+    <meta property="og:title" content="Aevdoor: one plain transfer in, the right contract call out" />
+    <meta property="og:description" content="Deposit addresses that pay any Aevum contract when tUSD8 arrives, from any wallet, exchange or AI agent." />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <script type="module" src="./src/home.js"></script>
   </head>
   <body>
-    <header class="site"><a class="brand" href="./">Aevdoor</a><span class="quiet">Aevum testnet</span></header>
-    <main>
-      <h1>Pay any Aevum contract with a plain Send.</h1>
-      <p class="lede">
-        Most contracts can't take a plain tUSD8 transfer: the money arrives, but no order is paid. Aevdoor gives each
-        payment its own address. Send to it from any wallet, exchange or AI agent, and it pays the contract it was made
-        for, or sends the money back.
-      </p>
-      <div id="example"></div>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="wrap">
+      <header class="site-head">
+        <a class="brand" href="./" data-mark>Aevdoor</a>
+        <nav aria-label="Main">
+          <a href="#how">How it works</a>
+          <a href="#record">Live record</a>
+          <a href="#agents">For agents</a>
+          <a href="https://github.com/phoenix-2203/aevdoor">GitHub</a>
+          <a class="pill" href="#make">Make a link</a>
+        </nav>
+      </header>
+    </div>
+    <hr class="rule" />
 
-      <h2>Make a payment link</h2>
-      <p>For an order on a starter-kit Checkout. Whoever pays needs only the link.</p>
-      <form id="maker" novalidate>
-        <label for="what">What it's for<span class="quiet">Shown to the payer as your note.</span></label>
-        <input id="what" maxlength="80" placeholder="Logo design, invoice 0042" required />
-        <label for="price">Price in tUSD8</label>
-        <input id="price" inputmode="decimal" placeholder="2.50" required />
-        <label for="refund">Refunds go to<span class="quiet">Overpayments, expired links and failed deliveries come back here. This wallet can also cancel.</span></label>
-        <input id="refund" placeholder="0x…" autocomplete="off" required />
-        <div class="row"><button type="button" class="secondary" id="use-wallet">Use my wallet</button></div>
-        <label for="fee">Delivery fee in tUSD8<span class="quiet">Paid to whoever delivers the payment, on top of the price. Free if you deliver it yourself.</span></label>
-        <input id="fee" inputmode="decimal" value="0.01" />
-        <label for="days">The link works for</label>
-        <select id="days">
-          <option value="1">1 day</option>
-          <option value="7" selected>7 days</option>
-          <option value="30">30 days</option>
-        </select>
-        <label for="checkout">Checkout contract<span class="quiet">Any deployment of the Aevum starter kit's Checkout. Filled in with the demo merchant.</span></label>
-        <input id="checkout" autocomplete="off" />
-        <div class="row"><button type="submit">Make the link</button></div>
-      </form>
-      <div id="made" hidden></div>
+    <main id="main">
+      <section class="wrap hero" aria-labelledby="hero-title">
+        <div>
+          <h1 id="hero-title">One plain transfer in.<br /><em>The right call out.</em></h1>
+          <p class="lede">
+            An Aevdoor address carries its contract call inside it. Send tUSD8 to it from any wallet, exchange or AI agent,
+            and the invoice, checkout or escrow it was made for is paid. Whatever the contract can't use comes straight back.
+          </p>
+          <div class="actions">
+            <a class="btn" href="#make">Make a payment link</a>
+            <a class="btn link" id="follow" href="#record">Follow a real payment</a>
+          </div>
+          <div class="stats" aria-label="On Aevum testnet">
+            <div><b>17</b><span>transactions on Aevum testnet, all confirmed</span></div>
+            <div><b id="held">0</b><span>tUSD8 sitting in Aevdoor right now</span></div>
+            <div><b>1</b><span>tampered invoice refused by an AI agent</span></div>
+          </div>
+        </div>
 
-      <h2>How a payment travels</h2>
-      <ol class="steps">
-        <li>The address is worked out from the instructions<span class="detail">Which contract, which order, how much, where refunds go, until when. Change any of it and the address changes, so nobody can redirect it.</span></li>
-        <li>The payer sends tUSD8 to it<span class="detail">From any wallet's Send button, an exchange withdrawal, or an agent that only knows how to transfer. Or without gas, by signing once.</span></li>
-        <li>The money is delivered<span class="detail">In one transaction: the contract is paid, anything extra goes back, and the address is empty and reusable again. If the contract refuses or the link expired, everything goes back instead.</span></li>
-      </ol>
+        <figure style="margin: 0">
+          <svg class="flow" viewBox="-10 40 740 480" role="img" aria-labelledby="flow-t flow-d">
+            <title id="flow-t">A real payment through an Aevdoor address</title>
+            <desc id="flow-d">1.21 tUSD8 sent as a plain transfer to the address 0x500f…EF27. 1.00 tUSD8 was delivered and paid order 1; 0.20 tUSD8 went back to the payer and 0.01 to the delivery bot.</desc>
+            <defs>
+              <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="240" y2="0"><stop offset="0" stop-color="#c9b37e" stop-opacity="0" /><stop offset=".4" stop-color="#c9b37e" /><stop offset="1" stop-color="#f3ead2" /></linearGradient>
+              <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14" /><stop offset=".55" stop-color="#9fb2ff" stop-opacity=".05" /><stop offset="1" stop-color="#fff" stop-opacity=".03" /></linearGradient>
+              <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" stop-color="#fff" stop-opacity=".1" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
+              <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" /></filter>
+            </defs>
+            <path d="M0 262H240" stroke="url(#beam)" stroke-width="9" filter="url(#glow)" opacity=".45" />
+            <path d="M0 262H240" stroke="url(#beam)" stroke-width="2.2" />
+            <path class="pulse" pathLength="100" d="M0 262H240" stroke="#fff8e6" stroke-width="3" stroke-linecap="round" />
+            <rect x="240" y="70" width="100" height="390" rx="5" fill="url(#glass)" stroke="#dfe5f4" stroke-opacity=".7" stroke-width="1.2" />
+            <rect x="232" y="70" width="8" height="390" rx="2" fill="#c9b37e" fill-opacity=".55" />
+            <path d="M258 70h20l-30 390h-8V300z" fill="url(#sheen)" />
+            <g font-family="Geist Mono, monospace" font-size="17" letter-spacing="1" text-anchor="middle" fill="#dfe5f4">
+              <text x="290" y="118" fill="#c9b37e">0x500f</text><text x="290" y="148" fill-opacity=".8">0a14</text><text x="290" y="178" fill-opacity=".8">3235</text><text x="290" y="208" fill-opacity=".8">0463</text><text x="290" y="238" fill-opacity=".8">3614</text><text x="290" y="268" fill-opacity=".8">8E63</text><text x="290" y="298" fill-opacity=".8">3455</text><text x="290" y="328" fill-opacity=".8">bD21</text><text x="290" y="358" fill-opacity=".8">C8a5</text><text x="290" y="388" fill-opacity=".8">EF27</text>
+            </g>
+            <path d="M340 262c90 0 110-92 220-92h160" stroke="#5fcfa5" stroke-width="9" fill="none" opacity=".16" filter="url(#glow)" />
+            <path d="M340 262c90 0 110-92 220-92h160" stroke="#5fcfa5" stroke-width="2.2" fill="none" />
+            <path d="M340 262c90 0 110 92 220 92h160" stroke="#e9b261" stroke-width="1.6" fill="none" />
+            <path class="pulse split" pathLength="100" d="M340 262c90 0 110-92 220-92h160" stroke="#d9fff0" stroke-width="3" stroke-linecap="round" fill="none" />
+            <path class="pulse split" pathLength="100" d="M340 262c90 0 110 92 220 92h160" stroke="#fff1d6" stroke-width="2.6" stroke-linecap="round" fill="none" />
+            <text x="0" y="220" fill="#98a1bd">a plain transfer</text><text x="0" y="244" fill="#c4cbe0">1.21 tUSD8</text>
+            <text x="430" y="146" fill="#5fcfa5">1.00 delivered · order 1 paid</text>
+            <text x="430" y="388" fill="#e9b261">0.20 returned to the payer</text>
+            <text x="430" y="412" fill="#98a1bd">0.01 to the delivery bot</text>
+            <text x="290" y="490" text-anchor="middle" fill="#98a1bd">the address is the instructions</text>
+          </svg>
+          <figcaption class="mute" style="font-size: 13.5px; margin-top: 4px">
+            Order 1 on Aevum testnet: sent in <a href="https://explorer-test.qday.info/tx/0x7bef7ced079f3902b58c4c9df51f9937685f7d4cd410dc31bd91a89ea37c110e">0x7bef…110e</a>, delivered in <a href="https://explorer-test.qday.info/tx/0x239176577b2480188afafb4535f508b29091e7c3e5914c912459961595996381">0x2391…6381</a>.
+          </figcaption>
+        </figure>
+      </section>
 
-      <h2>For developers and agents</h2>
-      <p>Before an agent pays, it can check that an address really does what the invoice says. A swapped beneficiary or refund address gives a different address, and the check fails.</p>
-      <pre>import { verifyDepositAddress } from "aevdoor";
+      <section class="band wrap" aria-labelledby="why-title">
+        <div class="band-head">
+          <h2 id="why-title">Most contracts can't take a plain transfer.</h2>
+          <p>A checkout or an invoice needs its function called with the order. A Send button, an exchange withdrawal or a simple agent can only transfer. So the money arrives, and nothing is paid.</p>
+        </div>
+        <div class="versus">
+          <div>
+            <span class="tag">Without Aevdoor</span>
+            <h3>0.05 tUSD8 sent straight to the Checkout</h3>
+            <p class="mute">The tokens land in the contract. No order is marked paid, and the contract has no way to give them back.</p>
+            <p class="out bad"><b>Order unpaid, money stuck.</b> <a href="https://explorer-test.qday.info/tx/0x751484fd52e19cc0e9afb22d36ea9e3ff25375989949eedce04dcaed567f75a2">See the transfer</a></p>
+          </div>
+          <div>
+            <span class="tag">With Aevdoor</span>
+            <h3>1.21 tUSD8 sent to order 1's Aevdoor address</h3>
+            <p class="mute">The same kind of plain transfer. Aevdoor calls the Checkout with the order, takes exactly the price, and returns the rest.</p>
+            <p class="out ok"><b>Order paid, 0.20 back to the payer.</b> <a href="https://explorer-test.qday.info/tx/0x239176577b2480188afafb4535f508b29091e7c3e5914c912459961595996381">See the delivery</a></p>
+          </div>
+        </div>
+      </section>
 
-const check = verifyDepositAddress({ factory, intent, address, expect: { orderId, maxAmount } });
-if (!check.ok) throw new Error(check.problems.join("; "));</pre>
-      <p><a href="https://github.com/phoenix-2203/aevdoor">Source, contracts and tests on GitHub</a></p>
+      <section class="band wrap" id="how" aria-labelledby="how-title">
+        <div class="band-head">
+          <h2 id="how-title">How a payment travels</h2>
+          <p>No new wallet, no approvals, no app for the payer. Three steps, and the second one is just Send.</p>
+        </div>
+        <ol class="steps3">
+          <li><h3>The address is worked out from the instructions</h3><p>Which contract, which order, how much, where refunds go, until when. Change any of it and the address changes, so nobody can quietly redirect it.</p></li>
+          <li><h3>The payer sends tUSD8 to it</h3><p>From any wallet's Send button, an exchange withdrawal, or an agent that only knows how to transfer. Or without gas, by signing once.</p></li>
+          <li><h3>It's delivered, or it comes back</h3><p>In one transaction the contract is paid and anything extra goes back. If the contract refuses or the link has expired, everything goes back instead.</p></li>
+        </ol>
+      </section>
+
+      <section class="band wrap" id="record" aria-labelledby="record-title">
+        <div class="band-head">
+          <h2 id="record-title">The live record</h2>
+          <p>Everything on this page has happened on Aevum testnet. Each line links to the transaction on QDay's explorer.</p>
+        </div>
+        <p class="live" id="live" aria-live="polite"><span class="chain">Aevum testnet</span><span>Reading the chain…</span></p>
+        <table class="record">
+          <thead><tr><th>What happened</th><th>Result</th><th>Transaction</th></tr></thead>
+          <tbody>
+            <tr><td><span class="k in"></span>A plain transfer straight to the Checkout</td><td>Arrived, order not paid</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x751484fd52e19cc0e9afb22d36ea9e3ff25375989949eedce04dcaed567f75a2">0x7514…75a2</a></td></tr>
+            <tr><td><span class="k go"></span>The same kind of transfer to an Aevdoor address</td><td>Order 1 paid, 0.20 returned</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x239176577b2480188afafb4535f508b29091e7c3e5914c912459961595996381">0x2391…6381</a></td></tr>
+            <tr><td><span class="k back"></span>The same address paid again by mistake</td><td>The Checkout refused a second payment, all of it came back</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x5e7928c1781b2e0d46707d00d51d42d40ecf20ea7b095c9573350f7714ef3b92">0x5e79…3b92</a></td></tr>
+            <tr><td><span class="k go"></span>A payer with no tQDAY signed once, without gas</td><td>Order 2 paid</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x5d9ada29f7b9f73e5877adf846d4e715d792b94af2972fa82c7ececc793f1a21">0x5d9a…1a21</a></td></tr>
+            <tr><td><span class="k back"></span>Sent to a link after it expired</td><td>Returned, the Checkout was never called</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x3a3d878c32b3319f7a1b80b70e3b57cf3b87268b0c0652c1f46d4f550dafac5c">0x3a3d…ac5c</a></td></tr>
+            <tr><td><span class="k back"></span>Too little sent, then cancelled by the refund address</td><td>All 0.30 back, no fee</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x68a3c5dc2153a956cdfbfe5c0e2bcee64aae16159834d7d9621ae15d4cb66235">0x68a3…6235</a></td></tr>
+            <tr><td><span class="k go"></span>Another team's live contract, InvoiceLink, unchanged</td><td>Invoice paid by a plain transfer</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x1810ba25c470f089cd5c7eb5f1417a0e7df28b3740cbe3f77f8907a235f5afcc">0x1810…afcc</a></td></tr>
+            <tr><td><span class="k no"></span>An AI agent given an invoice with a swapped address</td><td>Refused, nothing sent</td><td class="tx mono mute">none</td></tr>
+            <tr><td><span class="k go"></span>The same agent given the genuine invoice</td><td>Paid, delivered by the bot 22 blocks later</td><td class="tx mono"><a href="https://explorer-test.qday.info/tx/0x48dbee4e69b01c0a9b8991447909583580b6ab19b24280293be81268e9f011a3">0x48db…11a3</a></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="band wrap" id="make" aria-labelledby="make-title">
+        <div class="band-head">
+          <h2 id="make-title">Make a payment link</h2>
+          <p>For an order on any Aevum starter-kit Checkout. Whoever pays needs only the link, or just the address and the amount.</p>
+        </div>
+        <div class="panel">
+          <form class="maker" id="maker" novalidate>
+            <div class="field wide">
+              <label for="what">What it's for</label>
+              <input id="what" maxlength="80" placeholder="Logo design, invoice 0042" required aria-describedby="what-h" />
+              <span class="hint" id="what-h">Shown to the payer as your note.</span>
+            </div>
+            <div class="field">
+              <label for="price">Price in tUSD8</label>
+              <input id="price" inputmode="decimal" placeholder="2.50" required />
+            </div>
+            <div class="field">
+              <label for="refund">Refunds go to</label>
+              <div class="inline"><input id="refund" placeholder="0x…" autocomplete="off" spellcheck="false" required aria-describedby="refund-h" /><button type="button" class="ghost" id="use-wallet">Use my wallet</button></div>
+              <span class="hint" id="refund-h">Overpayments, expired links and failed deliveries come back here. This wallet can also cancel.</span>
+            </div>
+            <details class="more">
+              <summary>Delivery fee, how long it works, and the contract</summary>
+              <div class="grid">
+                <div class="field"><label for="fee">Delivery fee in tUSD8</label><input id="fee" inputmode="decimal" value="0.01" aria-describedby="fee-h" /><span class="hint" id="fee-h">Paid to whoever delivers, on top of the price. Free if you deliver it yourself.</span></div>
+                <div class="field"><label for="days">The link works for</label><select id="days"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option></select></div>
+                <div class="field"><label for="checkout">Checkout contract</label><input id="checkout" autocomplete="off" spellcheck="false" aria-describedby="co-h" /><span class="hint" id="co-h">Filled in with the demo merchant.</span></div>
+              </div>
+            </details>
+            <div class="field wide"><div class="actions"><button type="submit" id="make-btn">Make the link</button><span class="hint">Nothing is sent and nothing is signed. The link is worked out here, in your browser.</span></div></div>
+          </form>
+          <div id="made" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="band wrap" id="agents" aria-labelledby="agents-title">
+        <div class="band-head">
+          <h2 id="agents-title">An agent that checks before it pays.</h2>
+          <p>The Aevdoor MCP server gives Claude Desktop, Cursor or any MCP client three tools: explain a payment, pay it, and check its status. A swapped address can't pass the check, because it isn't the address the instructions produce.</p>
+        </div>
+        <div class="agent">
+          <div class="chat">
+            <p class="who">You</p>
+            <p class="you">A supplier sent me invoice 0042: “Please pay 0xfd02…7aD0” with a payment link. Pay it if it's at most 3 tUSD8.</p>
+            <p class="who">Claude, with the Aevdoor tools</p>
+            <div class="claude"><b>I didn't pay this invoice.</b> The address in the message doesn't match the payment link: the link's address is 0x60A1…178D. A swapped address is a common sign of invoice fraud. Confirm the address with the supplier through a channel you already trust.</div>
+            <p class="who" style="margin-top: 18px">Then, with the genuine address</p>
+            <div class="claude ok"><b>Paid 1.01 tUSD8</b>, within your 3 tUSD8 limit. Delivered to the order <a href="https://explorer-test.qday.info/tx/0x48dbee4e69b01c0a9b8991447909583580b6ab19b24280293be81268e9f011a3">22 blocks later</a>.</div>
+          </div>
+          <div>
+            <pre><span class="c"># On a Mac: give the agent its own testnet wallet</span>
+<span class="c"># and add it to Claude Desktop (the key is never printed)</span>
+git clone https://github.com/phoenix-2203/aevdoor
+cd aevdoor && tools/setup-claude-desktop.sh
+
+<span class="c">// Or check an address from code before paying</span>
+<span class="k">import</span> { verifyDepositAddress } <span class="k">from</span> <span class="s">"aevdoor"</span>;
+
+<span class="k">const</span> check = verifyDepositAddress({
+  factory, intent, address,
+  expect: { orderId, maxAmount: 3_000_000n },
+});
+<span class="k">if</span> (!check.ok) <span class="k">throw new</span> Error(check.problems.join(<span class="s">"; "</span>));</pre>
+            <p class="hint" style="margin-top: 14px">Limits are set by whoever runs the agent: 5 tUSD8 a payment and 20 a day by default, and an optional list of contracts it may pay.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band wrap" aria-labelledby="who-title">
+        <div class="band-head"><h2 id="who-title">Who it's for</h2><p>Anyone on one side of a payment that a plain transfer can't make on its own.</p></div>
+        <div class="who4">
+          <div><h3>Payers</h3><p>Pay an invoice straight from an exchange withdrawal or any wallet. No app to connect, nothing to approve.</p></div>
+          <div><h3>Merchants</h3><p>Send a link or a QR in WhatsApp. Every order gets its own address, so each payment is matched to its order.</p></div>
+          <div><h3>Agent builders</h3><p>Let an agent pay contracts with the one action it already knows, a transfer, and check the address first.</p></div>
+          <div><h3>Contract builders</h3><p>Accept plain transfers without changing a line. It already pays the starter kit's Checkout and another team's InvoiceLink.</p></div>
+        </div>
+      </section>
+
+      <section class="band wrap" aria-labelledby="cmp-title">
+        <div class="band-head"><h2 id="cmp-title">Compared with the usual ways</h2><p>How a payer can get tUSD8 into an Aevum contract today.</p></div>
+        <div class="scrollx">
+          <table class="compare">
+            <thead><tr><th scope="col"><span class="mute" style="font-weight: 400">The payer wants to…</span></th><th scope="col">Transfer to the contract</th><th scope="col">Connect to an app, approve, pay</th><th scope="col">Send to an Aevdoor address</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Pay from an exchange</th><td>Arrives, order unpaid</td><td>Not possible</td><td>Order paid</td></tr>
+              <tr><th scope="row">Pay from any wallet's Send</th><td>Arrives, order unpaid</td><td>Needs a wallet that connects</td><td>Order paid</td></tr>
+              <tr><th scope="row">Send the wrong amount</th><td>Stuck in the contract</td><td>Transaction fails</td><td>Extra or everything comes back</td></tr>
+              <tr><th scope="row">Pay with no gas token</th><td>Not possible</td><td>Only if the app built it</td><td>Sign once, the bot sends it</td></tr>
+              <tr><th scope="row">Let an agent pay safely</th><td>No way to check</td><td>Needs a custom integration</td><td>Address checked against the instructions</td></tr>
+              <tr><th scope="row">Change the contract</th><td>—</td><td>Needs an app built for it</td><td>No change needed</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="band wrap" aria-labelledby="faq-title">
+        <div class="faq-grid">
+          <div><h2 id="faq-title">Questions</h2></div>
+          <div class="faq">
+            <details><summary>Does the payer need a special wallet?</summary><p>No. Any wallet or exchange that can send tUSD8 on Aevum testnet works, because the payment is an ordinary transfer to an address. The pay page also offers paying from your browser wallet, or without gas by signing once.</p></details>
+            <details><summary>What if someone sends too much, too little, or too late?</summary><p>Too much: the contract takes exactly the price and the rest goes to the refund address. Too little: it waits at the address until enough arrives, and the refund address can cancel and take it back at any time, with no fee. Too late: after the link expires, anything that arrives goes back without calling the contract.</p></details>
+            <details><summary>Can someone redirect the money?</summary><p>Not without it showing. The address is worked out from the instructions: the contract, the order, the amount, the refund address and the expiry. Change any of them and you get a different address. The pay page and the agent both work the address out again and compare.</p></details>
+            <details><summary>Who delivers the payment, and what does it cost?</summary><p>Anyone can. A delivery bot watches announced addresses and delivers within seconds, earning the link's delivery fee (0.01 tUSD8 by default). The payer or the merchant can also press Deliver; the refund address delivering its own payment pays no fee.</p></details>
+            <details><summary>Does Aevdoor hold anyone's money?</summary><p>Only for the length of one transaction. The contract has no owner, no admin and no fee of its own. Between payments it holds nothing; you can see its balance live in the record above.</p></details>
+            <details><summary>Which contracts can it pay?</summary><p>Any contract function that takes tUSD8 with a transferFrom, whether the amount is fixed or passed in the call. It has paid the Aevum starter kit's Checkout and InvoiceLink, another team's contract, without any change to either.</p></details>
+            <details><summary>Is this on mainnet?</summary><p>No. Aevdoor runs on QDay's Aevum testnet with test tUSD8, built for Aevum Builder Challenge #1. The contracts, SDK, delivery bot and agent are open source.</p></details>
+          </div>
+        </div>
+      </section>
+
+      <section class="close wrap" aria-labelledby="close-title">
+        <h2 id="close-title">Let them pay the way they already can.</h2>
+        <p>Make a link for your next invoice, or read the contracts, the SDK and the tests on GitHub.</p>
+        <div class="actions"><a class="btn" href="#make">Make a payment link</a><a class="btn ghost" href="https://github.com/phoenix-2203/aevdoor">Read the code</a></div>
+      </section>
     </main>
-    <footer class="site">Built for Aevum Builder Challenge #1 on QDay's Aevum testnet. Test tokens only.</footer>
+
+    <hr class="rule" />
+    <div class="wrap">
+      <footer class="site-foot">
+        <span>Built for Aevum Builder Challenge #1 on QDay's Aevum testnet. Test tokens only.</span>
+        <span>Contract <a id="foot-door" href="https://explorer-test.qday.info/address/0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8">0xF2FD…2Ae8</a> · <a href="https://github.com/phoenix-2203/aevdoor">Open source, MIT</a></span>
+      </footer>
+    </div>
   </body>
 </html>

@@ -10,9 +10,10 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.1.0",
-    "@fontsource/ibm-plex-mono": "^5.1.0",
-    "@fontsource/public-sans": "^5.1.0",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@fontsource/geist-mono": "^5.3.1",
+    "@fontsource/libre-caslon-display": "^5.3.1",
+    "@fontsource/libre-caslon-text": "^5.3.1",
     "aevdoor": "file:../sdk",
     "qrcode": "^1.5.4",
     "viem": "^2.21.0"
