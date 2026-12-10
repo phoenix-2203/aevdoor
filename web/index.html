@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aevdoor: pay any Aevum contract with a plain Send</title>
+    <meta name="description" content="Deposit addresses that pay an invoice, a checkout or an escrow on QDay's Aevum when tUSD8 arrives, from any wallet, exchange or AI agent." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script type="module" src="./src/home.js"></script>
+  </head>
+  <body>
+    <header class="site"><a class="brand" href="./">Aevdoor</a><span class="quiet">Aevum testnet</span></header>
+    <main>
+      <h1>Pay any Aevum contract with a plain Send.</h1>
+      <p class="lede">
+        Most contracts can't take a plain tUSD8 transfer: the money arrives, but no order is paid. Aevdoor gives each
+        payment its own address. Send to it from any wallet, exchange or AI agent, and it pays the contract it was made
+        for, or sends the money back.
+      </p>
+      <div id="example"></div>
+
+      <h2>Make a payment link</h2>
+      <p>For an order on a starter-kit Checkout. Whoever pays needs only the link.</p>
+      <form id="maker" novalidate>
+        <label for="what">What it's for<span class="quiet">Shown to the payer as your note.</span></label>
+        <input id="what" maxlength="80" placeholder="Logo design, invoice 0042" required />
+        <label for="price">Price in tUSD8</label>
+        <input id="price" inputmode="decimal" placeholder="2.50" required />
+        <label for="refund">Refunds go to<span class="quiet">Overpayments, expired links and failed deliveries come back here. This wallet can also cancel.</span></label>
+        <input id="refund" placeholder="0x…" autocomplete="off" required />
+        <div class="row"><button type="button" class="secondary" id="use-wallet">Use my wallet</button></div>
+        <label for="fee">Delivery fee in tUSD8<span class="quiet">Paid to whoever delivers the payment, on top of the price. Free if you deliver it yourself.</span></label>
+        <input id="fee" inputmode="decimal" value="0.01" />
+        <label for="days">The link works for</label>
+        <select id="days">
+          <option value="1">1 day</option>
+          <option value="7" selected>7 days</option>
+          <option value="30">30 days</option>
+        </select>
+        <label for="checkout">Checkout contract<span class="quiet">Any deployment of the Aevum starter kit's Checkout. Filled in with the demo merchant.</span></label>
+        <input id="checkout" autocomplete="off" />
+        <div class="row"><button type="submit">Make the link</button></div>
+      </form>
+      <div id="made" hidden></div>
+
+      <h2>How a payment travels</h2>
+      <ol class="steps">
+        <li>The address is worked out from the instructions<span class="detail">Which contract, which order, how much, where refunds go, until when. Change any of it and the address changes, so nobody can redirect it.</span></li>
+        <li>The payer sends tUSD8 to it<span class="detail">From any wallet's Send button, an exchange withdrawal, or an agent that only knows how to transfer. Or without gas, by signing once.</span></li>
+        <li>The money is delivered<span class="detail">In one transaction: the contract is paid, anything extra goes back, and the address is empty and reusable again. If the contract refuses or the link expired, everything goes back instead.</span></li>
+      </ol>
+
+      <h2>For developers and agents</h2>
+      <p>Before an agent pays, it can check that an address really does what the invoice says. A swapped beneficiary or refund address gives a different address, and the check fails.</p>
+      <pre>import { verifyDepositAddress } from "aevdoor";
+
+const check = verifyDepositAddress({ factory, intent, address, expect: { orderId, maxAmount } });
+if (!check.ok) throw new Error(check.problems.join("; "));</pre>
+      <p><a href="https://github.com/phoenix-2203/aevdoor">Source, contracts and tests on GitHub</a></p>
+    </main>
+    <footer class="site">Built for Aevum Builder Challenge #1 on QDay's Aevum testnet. Test tokens only.</footer>
+  </body>
+</html>

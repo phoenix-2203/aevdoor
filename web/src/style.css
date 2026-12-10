@@ -1,0 +1,390 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource/public-sans/400.css";
+@import "@fontsource/public-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+
+:root {
+  --cobalt: #1d3fa6;
+  --cobalt-deep: #142e7d;
+  --plate: #f3f5f9;
+  --ink: #14203a;
+  --ink-soft: #4a5672;
+  --rule: #d5dbe7;
+  --brass: #b08a3a;
+  --green: #1e7f55;
+  --brick: #a8432f;
+  --sign: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  --text: "Public Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --measure: 42.5rem;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--plate);
+  color: var(--ink);
+  font: 400 1.0625rem/1.6 var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 5rem;
+}
+
+a {
+  color: var(--cobalt);
+  text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ type scale (1.25) */
+
+h1,
+h2,
+h3 {
+  font-family: var(--sign);
+  font-variation-settings: "wdth" 125;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  max-width: 16ch;
+}
+
+h2 {
+  font-size: 1.5625rem;
+  margin-top: 3.5rem;
+}
+
+h3 {
+  font-size: 1.125rem;
+  font-variation-settings: "wdth" 112;
+  margin-top: 1.75rem;
+}
+
+p,
+ol,
+ul {
+  margin: 0.75rem 0 0;
+  max-width: 62ch;
+}
+
+.lede {
+  font-size: 1.25rem;
+  color: var(--ink-soft);
+  margin-top: 1rem;
+}
+
+.quiet {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+code,
+.mono {
+  font-family: var(--mono);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ the plate */
+
+.plate {
+  position: relative;
+  margin: 2rem 0 0;
+  padding: 1.75rem 2rem 1.6rem;
+  background: var(--cobalt);
+  color: #fff;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 3px var(--cobalt-deep),
+    inset 0 0 0 5px #fff,
+    0 1px 0 rgba(20, 32, 58, 0.25);
+}
+
+.plate::before,
+.plate::after,
+.plate .screws::before,
+.plate .screws::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e3c98b, var(--brass) 60%, #7c5f22);
+}
+.plate::before {
+  top: 12px;
+  left: 12px;
+}
+.plate::after {
+  top: 12px;
+  right: 12px;
+}
+.plate .screws::before {
+  bottom: 12px;
+  left: 12px;
+}
+.plate .screws::after {
+  bottom: 12px;
+  right: 12px;
+}
+
+.plate .number {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15em 0.45em;
+  font-family: var(--sign);
+  font-variation-settings: "wdth" 125;
+  font-weight: 700;
+  font-size: clamp(1.35rem, 4.6vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+}
+
+.plate .number span:first-child {
+  opacity: 0.72;
+}
+
+.plate .says {
+  margin: 1rem 0 0;
+  max-width: none;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: #dfe6fb;
+}
+
+.plate .says strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ controls */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+button,
+.button {
+  font: 600 1rem/1 var(--text);
+  padding: 0.85rem 1.2rem;
+  border-radius: 10px;
+  border: 2px solid var(--cobalt);
+  background: var(--cobalt);
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+
+button.secondary,
+.button.secondary {
+  background: transparent;
+  color: var(--cobalt);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-top: 1.25rem;
+}
+
+label .quiet {
+  display: block;
+  font-weight: 400;
+}
+
+input,
+select {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.7rem 0.8rem;
+  font: 400 1rem/1.3 var(--text);
+  color: var(--ink);
+  background: #fff;
+  border: 1.5px solid var(--rule);
+  border-radius: 8px;
+}
+
+input:focus {
+  border-color: var(--cobalt);
+}
+
+.amount {
+  font-family: var(--sign);
+  font-variation-settings: "wdth" 112;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ status sequence */
+
+.steps {
+  list-style: none;
+  padding: 0;
+  margin-top: 1.25rem;
+  counter-reset: step;
+}
+
+.steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 0 0 1.1rem 2.75rem;
+  color: var(--ink-soft);
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -0.05rem;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 0.9rem/1 var(--sign);
+  border: 2px solid var(--rule);
+  background: var(--plate);
+}
+
+.steps li.now {
+  color: var(--ink);
+}
+.steps li.now::before {
+  border-color: var(--cobalt);
+  color: var(--cobalt);
+}
+.steps li.done {
+  color: var(--ink);
+}
+.steps li.done::before {
+  content: "✓";
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.steps li.returned::before {
+  content: "↩";
+  background: var(--brick);
+  border-color: var(--brick);
+  color: #fff;
+}
+
+.steps .detail {
+  display: block;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+
+/* ------------------------------------------------------------------ messages */
+
+.note {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-left: 4px solid var(--cobalt);
+  background: #fff;
+  max-width: none;
+}
+
+.note.bad {
+  border-color: var(--brick);
+}
+
+.note.good {
+  border-color: var(--green);
+}
+
+.qr {
+  display: block;
+  width: 168px;
+  height: 168px;
+  margin-top: 1rem;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  border: 1.5px solid var(--rule);
+  background: #fff;
+}
+
+.payways {
+  padding-left: 1.25rem;
+}
+
+.payways > li {
+  margin-top: 1.5rem;
+}
+
+.payways > li::marker {
+  font: 700 1rem var(--sign);
+  color: var(--cobalt);
+}
+
+header.site {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+header.site .brand {
+  font: 700 1.125rem/1 var(--sign);
+  font-variation-settings: "wdth" 125;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+footer.site {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0 1.25rem 3rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+pre {
+  background: #fff;
+  border: 1.5px solid var(--rule);
+  border-radius: 8px;
+  padding: 1rem;
+  overflow-x: auto;
+  font: 400 0.8125rem/1.55 var(--mono);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .steps li::before {
+    transition:
+      background-color 0.25s,
+      border-color 0.25s;
+  }
+}

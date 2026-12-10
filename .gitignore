@@ -8,3 +8,6 @@ node_modules/
 broadcast/**/dry-run/
 keeper-state.json
 keeper-state.json.tmp
+web/dist/
+web/test/shots/
+shots/
