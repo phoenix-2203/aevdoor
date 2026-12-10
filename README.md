@@ -4,15 +4,18 @@
 
 **One plain transfer in. The right call out.** Pay any Aevum contract with a plain Send.
 
-Aevdoor gives each payment its own address on QDay's Aevum testnet. Send tUSD8 to it from any wallet, an exchange, or an AI agent that only knows how to transfer, and it pays the contract it was made for: an invoice, a checkout, an escrow. Anything extra goes back, and if the contract refuses or the link has expired, everything goes back. The address is worked out from the payment's instructions, so it can't be pointed anywhere else, and anyone can check what it does before paying it. Aevdoor holds nothing between payments.
+Aevdoor gives each payment its own address on QDay's Aevum testnet. Send tUSD8 to it from any wallet, an exchange, or an AI agent that only knows how to transfer, and it pays the contract it was made for: an invoice or a checkout. Anything extra goes back, and if the contract refuses or the link has expired, everything goes back. The address is worked out from the payment's instructions, so it can't be pointed anywhere else, and anyone can check what it does before paying it. Aevdoor holds nothing between payments.
 
 **Not just our own checkout.** Aevdoor delivers into contracts that have never heard of it. On Aevum testnet it has paid the starter kit's Checkout and another team's live invoice contract, neither changed in any way.
 
 - **Try it:** https://phoenix-2203.github.io/aevdoor/ (Aevum testnet, reads the chain directly; also at https://aevdoor.duckdns.org)
 - **Delivery bot:** live at [`aevdoor.duckdns.org/api/health`](https://aevdoor.duckdns.org/api/health), delivering deposits around the clock and relaying gasless payments
-- **Contract:** [`0xF2FD…2Ae8`](https://explorer-test.qday.info/address/0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8) on Aevum testnet (chain 44005) · no owner, no admin, no fee
+- **Contract:** Aevdoor v2 [`0xF173…96AC`](https://explorer-test.qday.info/address/0xF173f2648bA53E11319bAF2bBd23331100e596AC?tab=contract) on Aevum testnet (chain 44005), source verified · no owner, no admin, no fee
+- **Agent limits on chain:** [`AevdoorAllowance`](src/AevdoorAllowance.sol) at [`0xcD56…E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660?tab=contract), source verified: allowed contracts, per-payment and daily caps, expiry, one-call revoke
 - **For agents:** an MCP server ([`agent/`](agent/)) with `explain_payment`, `pay` and `payment_status`, for Claude Desktop, Cursor or any MCP client
 - **For developers:** the [`aevdoor` SDK](sdk/) builds, verifies and explains payment links in a few lines
+
+> **Judging?** [JUDGE.md](JUDGE.md) is a three-minute path, with each of the seven criteria mapped to a file or a transaction. Demo video: {{VIDEO}}
 
 Built for **Aevum Builder Challenge #1** (DoraHacks × QDay). Independent project, not affiliated with or endorsed by QDay.
 
@@ -22,7 +25,7 @@ Built for **Aevum Builder Challenge #1** (DoraHacks × QDay). Independent projec
 
 ## Contents
 
-[The problem](#the-problem) · [Why nothing fixes it today](#why-nothing-fixes-it-today) · [What Aevdoor does](#what-aevdoor-does) · [Use it](#use-it) · [A payment, step by step](#a-payment-step-by-step) · [When money moves](#when-money-moves) · [Features](#features) · [Use cases](#use-cases) · [How it compares](#how-it-compares) · [Why Aevum](#why-aevum) · [Potential](#potential) · [Live on Aevum testnet](#live-on-aevum-testnet) · [Screens](#screens) · [What has been verified](#what-has-been-verified) · [Trust model and limits](#trust-model-and-limits) · [Architecture](#architecture) · [Run it](#run-it) · [Roadmap](#roadmap)
+[The problem](#the-problem) · [Why nothing fixes it today](#why-nothing-fixes-it-today) · [What Aevdoor does](#what-aevdoor-does) · [Use it](#use-it) · [A payment, step by step](#a-payment-step-by-step) · [When money moves](#when-money-moves) · [Features](#features) · [Use cases](#use-cases) · [How it compares](#how-it-compares) · [Why Aevum](#why-aevum) · [Potential](#potential) · [Business](#business) · [Security review and v2](#security-review-and-v2) · [Live on Aevum testnet](#live-on-aevum-testnet) · [Screens](#screens) · [What has been verified](#what-has-been-verified) · [Trust model and limits](#trust-model-and-limits) · [Architecture](#architecture) · [Run it](#run-it) · [Roadmap](#roadmap)
 
 ---
 
@@ -33,7 +36,7 @@ A token transfer can't tell a contract what it's for. ERC-20 has no hook that ru
 | What happens | On Aevum | Evidence |
 | --- | --- | --- |
 | **A plain transfer to a contract pays nothing.** The money arrives; no order is marked paid, and it can't be sent back. | 0.05 tUSD8 sent straight to a starter-kit Checkout: received, order still unpaid | [Live run, step 1](#live-on-aevum-testnet) |
-| **Every app needs its own page.** Approve then call, or sign a message made for that one contract. | About 24 of the 135 projects in this challenge are invoice apps; their descriptions all have the payer pay through the app (approve and pay, or a gasless signature) | [Challenge builds](https://dorahacks.io/hackathon/qday/buidl) |
+| **Every app needs its own page.** Approve then call, or sign a message made for that one contract. | Invoices and payment links are among the largest groups in this challenge (about 27 of 142 builds); their descriptions have the payer pay through the app (approve and pay, or a gasless signature) | [Challenge builds](https://dorahacks.io/hackathon/qday/buidl) |
 | **Exchanges, a wallet's Send button and multisigs can only transfer.** They can't approve, call, or sign a contract-specific message. | Anyone paying from them can't pay an invoice contract at all | How these senders work |
 | **Agents need a different call for every contract.** Each new invoice contract means new calldata and a new approval to get right. | The invoice contracts here use different functions: `pay(bytes32)`, `pay(bytes32,uint256)`, `pay(uint256,bytes32,uint256)` | InvoiceLink, Tagih and Aevum Bill source code |
 
@@ -63,7 +66,7 @@ flowchart LR
     P["Payer<br/>(any wallet, exchange<br/>or agent)"] -->|plain tUSD8 transfer| A["Deposit address<br/>= CREATE2(intent)"]
     K["Anyone<br/>(keeper, payer, page)"] -->|land| D[("Aevdoor")]
     A -->|swept in the same tx| D
-    D -->|approve exact amount, call, revoke| T["The contract<br/>(checkout, invoice, escrow)"]
+    D -->|approve exact amount, call, revoke| T["The contract<br/>(checkout, invoice)"]
     D -->|extra, or all if it fails or expired| R["Refund address"]
     D -->|flat fee| K
 ```
@@ -176,7 +179,7 @@ Aevdoor keeps no balances. A landing only ever spends what that landing swept in
 | Who | What they do with it | Why Aevdoor fits |
 | --- | --- | --- |
 | **Freelancers and small businesses** | Invoice in tUSD8; get paid from wherever the client keeps money | One link; no payer onboarding |
-| **Apps on Aevum** (checkouts, escrows, savings) | Accept deposits from exchanges and Send buttons | No change to their contract |
+| **Apps on Aevum** that settle to a merchant fixed in advance (checkouts, invoices, bills) | Accept payments from exchanges and Send buttons | No change to their contract |
 | **Agent builders** | Let agents pay any contract with one tool | A transfer and an address check, nothing per contract |
 | **Treasuries and DAOs** | Pay invoices from a multisig | A multisig can always transfer |
 | **Exchanges and wallets** (after mainnet) | Let users "withdraw to pay" | The address does the rest |
@@ -208,22 +211,83 @@ Relay and Daimo Pay columns are from their public docs as read in October 2026. 
 
 - **Every payment app on Aevum gets more payers.** Exchanges, Send buttons and multisigs can't pay an invoice contract today.
 - **Agents get one way to pay everything.** As QDay's agent mainnet arrives, "which ABI, which approval" stops being each agent's problem.
-- **Business model (planned, not live):** a hosted API with webhooks for apps that want links and receipts without running anything; keeper fees; integrations with exchanges' withdrawal flows after mainnet. The contract has no fee and no owner, and it never will.
+## Business
+
+The contract stays free, ownerless and fee-less; the business is the service around it.
+
+| Who pays | For what | How it's charged |
+| --- | --- | --- |
+| **Merchants and payment apps** | A hosted API: make links, get signed webhooks when a payment lands or bounces, a dashboard of receipts, no keeper to run | Per link or a monthly plan |
+| **Payers, through the link** | Fast delivery by a hosted keeper | The link's delivery fee (0.01 tUSD8 in the demo), set by the link maker and shown before paying |
+| **Agent platforms** | An MCP server and SDK with on-chain allowances for their users' agents | Per agent seat |
+| **Exchanges and wallets (after mainnet)** | "Withdraw to pay": a withdrawal to an Aevdoor address settles an invoice | Partnership |
+
+**Why it can grow:** Aevdoor adds payers to every payment app on Aevum without those apps changing a line. **What's real today:** the contract, keeper, SDK, agent and site run on Aevum testnet. **What isn't yet:** there are no outside users, no hosted API and no revenue; this is the plan, not traction.
+
+## Security review and v2
+
+On 10 December an outside review of v1 found a real flaw, and v2 fixes it.
+
+**The flaw (v1).** `land()` treated every tUSD8 that reached the factory during a landing as that landing's money. Suppose Alice pays an escrow deposit through Aevdoor: the escrow records Aevdoor as the buyer. Mallory then writes her own intent that calls `refund(id)` with herself as `refundTo`, sends two units to its address and lands it. The escrow refunds Alice's 100 tUSD8 to Aevdoor mid-landing, and v1 sent it to Mallory. The review proved this with a passing Foundry test. No v1 target in the live record could do this: the starter kit's Checkout and InvoiceLink never send money back.
+
+**The fix (v2).**
+- A landing reverts (`UnexpectedInflow`) if the factory ends up holding more than that landing swept in. A target may only take tUSD8, never send any back.
+- Every intent has a `maxAmount`, so an accidental tenfold overpayment isn't delivered in full: what's above the cap goes back.
+- The rule for targets is written into the contract, the SDK (`REVIEW_RULE`, `allowedTargets`), the agent and this README: only contracts that settle to a party fixed in advance and give the caller no rights.
+
+**What v2 can't detect**, and so leaves to that rule: rights a target gives the caller that aren't tUSD8, such as a ticket minted to Aevdoor. A test documents it.
+
+**Tests.** The review's attack is a regression test (`test_v2_escrowRefundCantBeStolen`: the landing reverts, Mallory gets nothing, the deposit stays in the escrow), alongside the known-limit test, `maxAmount` tests and a fuzz test that nothing above the cap is ever delivered.
+
+The review also found that the agent's limits lived only in the MCP process. v2 adds **`AevdoorAllowance`**: the owner funds it, and the agent's key can only pay Aevdoor addresses, for contracts the owner allowed, with refunds to the owner, within a per-payment cap and a daily cap, until an expiry. The owner can revoke the agent in one call. The live record shows it refusing on chain.
 
 ## Live on Aevum testnet
 
-Everything below can be checked on the [Aevum explorer](https://explorer-test.qday.info).
+Everything below can be checked on the [Aevum explorer](https://explorer-test.qday.info). **All source is verified there.**
 
-| What | Link |
+| What | Address |
 | --- | --- |
-| Aevdoor | [`0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8`](https://explorer-test.qday.info/address/0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8) |
-| Deployment (block 5,345,785) | [`0xa59f352f…a963`](https://explorer-test.qday.info/tx/0xa59f352f270d6f91d9f01aa2cf57efa7ff14cb104f6edb2afdf40c358aa0a963) |
-| Demo merchant: the starter kit's Checkout, unchanged | [`0xa73F4fd8a2E66d8EA14E6A181aB21E96b064F705`](https://explorer-test.qday.info/address/0xa73F4fd8a2E66d8EA14E6A181aB21E96b064F705) |
+| **Aevdoor v2** | [`0xF173f2648bA53E11319bAF2bBd23331100e596AC`](https://explorer-test.qday.info/address/0xF173f2648bA53E11319bAF2bBd23331100e596AC?tab=contract) (verified) |
+| **AevdoorAllowance**, the demo agent's limits | [`0xcD56b247378e87D06AFE09e341d3f42d3084E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660?tab=contract) (verified) |
+| Demo merchant: the starter kit's Checkout, unchanged | [`0x10042f6A36562eD085495219C61939d644302286`](https://explorer-test.qday.info/address/0x10042f6A36562eD085495219C61939d644302286?tab=contract) (verified) |
+| Aevdoor v1, superseded ([why](#security-review-and-v2)) | [`0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8`](https://explorer-test.qday.info/address/0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8?tab=contract) (verified) |
 | tUSD8 | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
 
-The deployed code matches this repository's build byte for byte, apart from the compiler's metadata hash at the end and the two constructor values (the token and the lander code hash).
+### v2: the whole story, in real transactions (10 December 2026, blocks 5,362,060–5,362,270)
 
-### The whole story, in real transactions (10 December 2026)
+Run with [`tools/live-run.sh`](tools/live-run.sh) and [`tools/live-other-team.sh`](tools/live-other-team.sh) from the deployer's wallet, which is also the demo merchant, every refund address and the allowance's owner. Each step is checked by the script. All 21 transactions are confirmed on chain; 7a, 7b and 7d are refusals and fail on purpose.
+
+| Step | What happened | Transaction |
+| --- | --- | --- |
+| 1a | Payment link announced: order 1, 0.20 tUSD8, delivery fee 0.01, deposit address [`0xc406…4Ad6`](https://explorer-test.qday.info/address/0xc4065DCada21a1bFe4527AE75e612591DD674Ad6) | [`0x92674dae…`](https://explorer-test.qday.info/tx/0x92674daea0bb6e84299dae5a43ebc473e7d96f9ad8a0d173499c618fcb060ee7) |
+| 1b | A plain transfer of 0.25 tUSD8 to the deposit address (0.04 more than due) | [`0x09597835…`](https://explorer-test.qday.info/tx/0x0959783545d09e1a83eb4828d387ae74e9d71a0ec6f11dff59b93e9f8e6b4627) |
+| 1c | Landed: the Checkout marks order 1 paid with exactly 0.20, 0.04 goes back to the refund address, the keeper earns 0.01 | [`0x6f38b1fc…`](https://explorer-test.qday.info/tx/0x6f38b1fc55c5deaa6e8cf9168b2ba04482a85f80d8969489d59427cc753435a2) |
+| 2a | The same address paid again by mistake (0.21 tUSD8) | [`0xef50d51c…`](https://explorer-test.qday.info/tx/0xef50d51c49601138c05b98cc968401855c46d892b3fca501859ee5d8995d25ce) |
+| 2b | Same address, later transaction: the Checkout refuses a second payment, so it all goes back (the address was reused) | [`0x977ff50a…`](https://explorer-test.qday.info/tx/0x977ff50aef589b5cb864101ad9ca52703a9b40e181b324d67f41057938f6a247) |
+| 3a | Gasless: a wallet holding no tQDAY signed one EIP-3009 message; it was submitted for it, 0.21 tUSD8 to the deposit address | [`0x24559368…`](https://explorer-test.qday.info/tx/0x245593687124fa129fc00da473032ccc7dc2b6a2f39d9355f05e98d37b893f05) |
+| 3b | Landed: order 2 paid; the payer never held tQDAY | [`0xc1a85030…`](https://explorer-test.qday.info/tx/0xc1a85030ed26b6dc003bc9ed37b74ce37d45ecb9890b746259d448e118b3804c) |
+| 4a | 0.10 tUSD8 sent to a link that expires 40 seconds later | [`0x64d43568…`](https://explorer-test.qday.info/tx/0x64d43568077d73244ece535bc4b9403ec3394c078f5609583a58ad014e9c762a) |
+| 4b | After expiry: returned to the refund address, the Checkout was never called | [`0x3936bbd3…`](https://explorer-test.qday.info/tx/0x3936bbd3cab91e1c2aea7735f91ae771900307bf6fbeb5e9ef1855c54c993323) |
+| 5a | 0.05 tUSD8 sent, below the 0.21 minimum, so it waits | [`0x69a4f665…`](https://explorer-test.qday.info/tx/0x69a4f6658009b48babd807cbe7e1a76d9cc5658f8f27bd1a5fbd522165bfa6c8) |
+| 5b | Cancelled by the refund address: all 0.05 back, no fee | [`0xe61ac5f2…`](https://explorer-test.qday.info/tx/0xe61ac5f2bc26deda0dd7ac5f431e15a4aa450e02ea04cce4910b9e3578c828e8) |
+| 6a | **The agent pays from its on-chain allowance:** order 5, 0.21 tUSD8 to the deposit address, inside its 0.50 per-payment cap | [`0xad62adac…`](https://explorer-test.qday.info/tx/0xad62adac7969effc3675a0b2658d2e3a8e53009214b67dc4d33229567d02f820) |
+| 6b | Delivered: order 5 paid; the agent's key never held the money | [`0x8669e74e…`](https://explorer-test.qday.info/tx/0x8669e74ecc07fde61187706ff0b9689f4424b7b26c9afaa3715a7c4c1978a8be) |
+| 7a | **Refused on chain:** the agent tries to pay a contract its owner never allowed (`TargetNotAllowed`) | [`0xe6a3e598…`](https://explorer-test.qday.info/tx/0xe6a3e5988d05b89010dbd4892e74217955fd85ccb1ec52bbd40edd1066514095) |
+| 7b | **Refused on chain:** 0.61 tUSD8 is over the agent's 0.50 per-payment cap (`OverPerPayment`) | [`0x6c28eaf1…`](https://explorer-test.qday.info/tx/0x6c28eaf160e67f26c9033c3b2d54a4a0698ef23bb5c0a38c282325493d37cb82) |
+| 7c | The owner revokes the agent in one call | [`0x778c1907…`](https://explorer-test.qday.info/tx/0x778c1907706572578af26dcccdf1412f5ca19266c98cc61ee1b924a27fb38c22) |
+| 7d | **Refused on chain:** after the revoke, the agent can't pay at all (`NotAgent`) | [`0x79644b50…`](https://explorer-test.qday.info/tx/0x79644b506a4de9a6e5c9c79e7ec6664a5f6fc7336f741ca7b8e8733be445c85f) |
+| 7e | The owner gives the agent back the same limits | [`0x9f2022db…`](https://explorer-test.qday.info/tx/0x9f2022dbe1920e3b59a72bd59f3f2b3a51399dc352eb9b8b8ce89b09c8cc84c2) |
+| 8a | An invoice created on [InvoiceLink](https://github.com/gempal007/invoicelink), another team's live contract (0.15 tUSD8) | [`0x434339bb…`](https://explorer-test.qday.info/tx/0x434339bb2bb8d9e9898df18e39926753b15f23da37d8e69c50a83353e135e69e) |
+| 8b | A plain transfer of 0.16 tUSD8 to its Aevdoor address [`0x84c6…D041`](https://explorer-test.qday.info/address/0x84c6cfeD5dA0A685F0f60fD3E84f12ABeBA1D041) | [`0xbd691b89…`](https://explorer-test.qday.info/tx/0xbd691b89047f61138ccfe86d78f6275cc4d8404111f159cd1f9de632adc4dce0) |
+| 8c | Landed: InvoiceLink marks the invoice paid, its code unchanged | [`0xce913258…`](https://explorer-test.qday.info/tx/0xce913258d0ec1fd1d0e70a23d5f4eaaa24e6c16b1da6f8fefab183080ee3f9dd) |
+
+After the run, Aevdoor v2 holds 0 tUSD8.
+
+### v1 record (superseded, kept for the record)
+
+v1 ran the same story earlier the same day, plus the problem itself (step 1) and Claude Desktop paying through the MCP server (rows 8a–8c of the agent table). The flows it shows are unchanged in v2.
+
+#### The story on v1
 
 Run with [`tools/live-run.sh`](tools/live-run.sh) and [`tools/live-other-team.sh`](tools/live-other-team.sh) from the deployer's wallet, which is also the demo merchant and every refund address. Each step is checked by the script, and every transaction below was confirmed on chain (status 1).
 
@@ -242,7 +306,7 @@ Run with [`tools/live-run.sh`](tools/live-run.sh) and [`tools/live-other-team.sh
 | 6a | 0.3 tUSD8 sent, below the 1.01 minimum, so it waits | [`0x10655b81…`](https://explorer-test.qday.info/tx/0x10655b814ad9a6f561b6b4d08f48921356506c575dd0aeccbb082d959dde643c) |
 | 6b | Cancelled by the refund address: all 0.3 back, no fee | [`0x68a3c5dc…`](https://explorer-test.qday.info/tx/0x68a3c5dc2153a956cdfbfe5c0e2bcee64aae16159834d7d9621ae15d4cb66235) |
 
-### Another team's contract, unchanged
+#### Another team's contract on v1
 
 [InvoiceLink](https://github.com/gempal007/invoicelink) is another project in this challenge, live at [`0xF34b…2da0`](https://explorer-test.qday.info/address/0xF34b15038D3235BA70E2Da10697E1BFAc4eA2da0). Anyone can create an invoice on it, and `pay(bytes32)` settles by invoice id, so a plain transfer to an Aevdoor address pays it.
 
@@ -252,7 +316,7 @@ Run with [`tools/live-run.sh`](tools/live-run.sh) and [`tools/live-other-team.sh
 | 7b | A plain transfer of 0.76 tUSD8 to its Aevdoor address [`0x5A75…8114`](https://explorer-test.qday.info/address/0x5A758dfb0BA6bB4c7565dfa6A6B26e8416f68114) | [`0x37b47a00…`](https://explorer-test.qday.info/tx/0x37b47a00ee4e4861eed6668050d8566bd42445f303848cf0490b50e2d315f221) |
 | 7c | Landed: InvoiceLink marks the invoice paid, its code unchanged | [`0x1810ba25…`](https://explorer-test.qday.info/tx/0x1810ba25c470f089cd5c7eb5f1417a0e7df28b3740cbe3f77f8907a235f5afcc) |
 
-### An AI agent pays an invoice, and refuses a tampered one
+#### Claude Desktop pays an invoice, and refuses a tampered one (v1)
 
 Claude Desktop with the Aevdoor MCP server ([`agent/`](agent/)), its own testnet wallet set up by [`tools/setup-claude-desktop.sh`](tools/setup-claude-desktop.sh), limits of 5 tUSD8 a payment and 20 a day. Delivery by the always-on keeper at [`aevdoor.duckdns.org`](https://aevdoor.duckdns.org/api/health).
 
@@ -262,7 +326,7 @@ Claude Desktop with the Aevdoor MCP server ([`agent/`](agent/)), its own testnet
 | 8b | The same invoice with the matching address, at most 3 tUSD8: checked, then paid with a plain transfer of 1.01 tUSD8 from the agent's wallet | [`0xc15ec32a…`](https://explorer-test.qday.info/tx/0xc15ec32a3990300fbbfa3ac6dd8fc267af20b58941aa30f25ba5c57e12081d3e) |
 | 8c | Delivered by the keeper 22 blocks later, without anyone pressing anything: the Checkout marks order `0x6b77…964e` paid, the keeper earns 0.01 | [`0x48dbee4e…`](https://explorer-test.qday.info/tx/0x48dbee4e69b01c0a9b8991447909583580b6ab19b24280293be81268e9f011a3) |
 
-After these runs, Aevdoor holds 0 tUSD8.
+After these runs, Aevdoor v1 holds 0 tUSD8.
 
 ## Screens
 
@@ -274,15 +338,17 @@ After these runs, Aevdoor holds 0 tUSD8.
 
 | Check | Where | Result |
 | --- | --- | --- |
-| 32 contract tests: delivery into a vault and into the starter kit's Checkout (copied unchanged), exact price with overpayment refunded, second payment bounced, address reused across transactions, below-minimum waits, expiry, failing and code-less targets, partial takes, cancel, fee rules, blocked refund address and target, stray tQDAY, reentry, an under-gassed keeper, validation; a fuzz test that every unit ends at the target, the keeper or the refund address | `test/Aevdoor.t.sol` (Foundry, each call its own transaction) | pass |
+| 37 contract tests: delivery into a vault and into the starter kit's Checkout (copied unchanged), exact price with overpayment refunded, second payment bounced, address reused across transactions, below-minimum waits, expiry, failing and code-less targets, partial takes, cancel, fee rules, blocked refund address and target, stray tQDAY, reentry, an under-gassed keeper, validation; a fuzz test that every unit ends at the target, the keeper or the refund address; **v2:** the review's escrow attack reverts, `maxAmount` caps delivery (fuzzed), the remaining caller-rights limit kept as a test | `test/Aevdoor.t.sol` (Foundry, each call its own transaction) | pass |
+| 13 allowance tests: an allowed order paid and delivered; every refusal (not the agent, revoked, expired, contract not allowed, refund pointed elsewhere, per-payment cap, daily cap and the next day, amount outside the intent, expired intent); owner-only controls; a fuzz test that the daily cap is never exceeded | `test/AevdoorAllowance.t.sol` | pass |
 | The same flows against the **real tUSD8** on a fork of Aevum testnet, including a payer with zero tQDAY paying gaslessly | `test/fork/` (`AEVUM_FORK=1`) | pass |
 | Address reuse in real, separate transactions on a fork of Aevum (Shanghai): code and nonce cleared, second payment refunded in full | `tools/e2e-fork.sh` | pass |
 | The SDK and the contract compute the same intent hash and deposit address | `test_sdkVector` and `sdk/test` | equal |
 | Keeper: API registration, plain transfer, automatic landing, discovery from an announcement, expiry refund, restart, gasless relay (bad signature, wrong recipient and replay refused) | `keeper/test` on a fork | 6 pass |
-| MCP agent through a real MCP client: honest link explained, forged address refused with nothing moved, lookalike Aevdoor ignored, limits and allowlist enforced, paid and delivered, receipt reported | `agent/test` on a fork | 8 pass |
+| MCP agent through a real MCP client: honest link explained, forged address refused with nothing moved, lookalike Aevdoor ignored, limits and allowlist enforced, paid and delivered, receipt reported; paying from the on-chain allowance, refusing before sending when the chain would refuse, refusing links that refund someone else, refusing after a revoke | `agent/test` on a fork | 12 pass |
 | Website in Chrome: make a link, pay it with a plain transfer, see it delivered; desktop and phone, no console errors | `web/test/walkthrough.py` with `tools/local-stack.sh` | works |
 | No Cancun opcodes in any deployed bytecode | `tools/check-shanghai.mjs` in CI | pass |
-| The whole story on Aevum testnet itself, in real transactions, including another team's contract | `tools/live-run.sh`, `tools/live-other-team.sh` | [17 transactions, all confirmed, plus an agent's refusal](#live-on-aevum-testnet) |
+| The whole story on Aevum testnet itself, in real transactions, including another team's contract and the agent's on-chain refusals | `tools/live-run.sh`, `tools/live-other-team.sh` | [21 v2 transactions and 17 v1, all as expected](#live-on-aevum-testnet) |
+| Source of every deployed contract matches this repository | QDay's explorer (Blockscout) | [verified](https://explorer-test.qday.info/address/0xF173f2648bA53E11319bAF2bBd23331100e596AC?tab=contract) |
 
 ## Trust model and limits
 
@@ -292,8 +358,10 @@ After these runs, Aevdoor holds 0 tUSD8.
 - **The refund address should be one its owner controls**, never an exchange deposit address.
 
 **Honest limits:**
-- **Not audited.** About 350 lines with unit, fuzz and fork tests and a public live run. Use small amounts.
-- **Contracts that credit `msg.sender` see Aevdoor, not the payer.** The starter kit's Checkout records Aevdoor as the payer; the order and the money are right, and the real payer is in Aevdoor's events. Aevdoor fits functions that settle by order id or a named beneficiary.
+- **Not audited.** About 360 lines (plus 140 for the allowance) with unit, fuzz and fork tests and a public live run. Use small amounts.
+- **Only point a link at a contract that settles to a party fixed in advance and gives the caller nothing.** Every target sees Aevdoor as `msg.sender`. Anything a target gives the caller (a ticket or NFT minted to it, an escrow buyer role, a deposit credited to it) belongs to Aevdoor, and anyone can write an intent to take it. v2 refuses the case it can detect: a landing reverts if a target sends tUSD8 back during it. The ticket case is kept as a test (`test_v2_knownLimit_rightsGivenToTheCallerCanBeTaken`) so it isn't forgotten. The SDK states the rule (`REVIEW_RULE`) and its address check accepts a list of reviewed contracts; the agent's allowance only pays contracts its owner allowed. The starter kit's Checkout and InvoiceLink settle to a merchant fixed at creation, so they're safe.
+- **A merchant's refund to the "payer" would reach Aevdoor and stay there.** Contracts that refund their recorded payer (Tagih, AevumBill) would send it to Aevdoor, where v2 won't let anyone take it, so it would be stuck. That's why those aren't in the live record.
+- **The lander uses `SELFDESTRUCT`.** It works on Aevum (Shanghai rules), and under EIP-6780 a contract created and destroyed in the same transaction is still removed, which is how the lander works. It's still a deprecated opcode: before mainnet the plan is a per-payment account that also makes the call, which would give every payment its own `msg.sender`.
 - **No exchange lists tUSD8 on testnet.** The exchange case is a plain transfer, which is shown; a real exchange withdrawal waits for mainnet.
 - **Payers sending a plain transfer need a little tQDAY for gas**, as for any transfer. The gasless option needs none.
 - **One delivery bot runs today.** Anyone can deliver, including the payer from the pay page.
@@ -359,12 +427,14 @@ tools/e2e-fork.sh                                   # address reuse in real tran
 (cd web && npm ci && npm run build) && tools/local-stack.sh
 ```
 
-Needs Foundry and Node 22. **Deploy your own:** `forge script script/Deploy.s.sol --rpc-url aevum --account <keystore> --broadcast --legacy`. **Run the keeper and the site:** see [`deploy/README.md`](deploy/README.md).
+Needs Foundry and Node 22. **Deploy your own:** `MERCHANT=0x… OWNER=0x… AGENT=0x… forge script script/DeployV2.s.sol --rpc-url aevum --account <keystore> --sender <OWNER> --broadcast --legacy` (Aevdoor, a demo Checkout and an agent allowance), or `script/Deploy.s.sol` for Aevdoor alone. When the public RPC is busy, pass `--gas-price 1gwei --rpc-timeout 180`. **Run the keeper and the site:** see [`deploy/README.md`](deploy/README.md).
 
 ## Roadmap
 
 - **Exchange withdrawals** as soon as tUSD8 is listed: the address is already what an exchange needs.
-- **More payment types:** subscriptions (a standing address that pays each period's invoice), savings and escrow deposits, payroll top-ups.
+- **A per-payment caller:** have each deposit address make its own contract call, so every payment has its own `msg.sender` and contracts that give the caller rights become safe targets too. This also retires `SELFDESTRUCT`.
+- **Pair with an ERC-4337 spending account** (for example Worst Hour's hourly cap in validation): an Aevdoor deposit address is just another allowed recipient.
+- **More payment types:** subscriptions (a standing address that pays each period's invoice), payroll top-ups.
 - **Hosted API and webhooks** for apps that want links and receipts without running a keeper.
 - **More keepers,** and a keeper that registers its identity once an ERC-8004 registry is on Aevum.
 - **Outside audit** before mainnet.
