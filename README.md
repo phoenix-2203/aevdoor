@@ -442,6 +442,10 @@ Needs Foundry and Node 22. **Deploy your own:** `MERCHANT=0x… OWNER=0x… AGEN
 - **More keepers,** and a keeper that registers its identity once an ERC-8004 registry is on Aevum.
 - **Outside audit** before mainnet.
 
+## How this was built
+
+I designed Aevdoor, made the product and security decisions, and ran every deployment and live transaction from my own wallets. I used Claude (Anthropic) as a coding assistant across the contracts, tests, SDK, keeper, agent, site and docs. Every claim here is backed by a test or by a transaction you can open on the explorer.
+
 ---
 
 Built by [phoenix-2203](https://github.com/phoenix-2203) in Lagos.
