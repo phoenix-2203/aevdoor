@@ -11,7 +11,7 @@ Aevdoor gives each payment its own address on QDay's Aevum testnet. Send tUSD8 t
 - **Try it:** https://phoenix-2203.github.io/aevdoor/ (Aevum testnet, reads the chain directly; also at https://aevdoor.duckdns.org)
 - **Delivery bot:** live at [`aevdoor.duckdns.org/api/health`](https://aevdoor.duckdns.org/api/health), delivering deposits around the clock and relaying gasless payments
 - **Contract:** Aevdoor v2 [`0xF173…96AC`](https://explorer-test.qday.info/address/0xF173f2648bA53E11319bAF2bBd23331100e596AC?tab=contract) on Aevum testnet (chain 44005), source verified · no owner, no admin, no fee
-- **Agent limits on chain:** [`AevdoorAllowance`](src/AevdoorAllowance.sol) at [`0xcD56…E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660?tab=contract), source verified: allowed contracts, per-payment and daily caps, expiry, one-call revoke. The repo's version also caps each payment's keeper fee at 5%; the deployed demo predates that, and the agent enforces the same 5% before sending
+- **Agent limits on chain:** [`AevdoorAllowance`](src/AevdoorAllowance.sol) at [`0x417f…4560`](https://explorer-test.qday.info/address/0x417f93A78aA7Cb87Fdf809De53e7b520B0924560?tab=contract), source verified: allowed contracts, per-payment and daily caps, a 5% cap on each payment's keeper fee, expiry, one-call revoke
 - **For agents:** an MCP server ([`agent/`](agent/)) with `explain_payment`, `pay` and `payment_status`, for Claude Desktop, Cursor or any MCP client
 - **For developers:** the [`aevdoor` SDK](sdk/) builds, verifies and explains payment links in a few lines
 
@@ -243,7 +243,7 @@ On 10 December an outside review of v1 found a real flaw, and v2 fixes it.
 
 The review also found that the agent's limits lived only in the MCP process. v2 adds **`AevdoorAllowance`**: the owner funds it, and the agent's key can only pay Aevdoor addresses, for contracts the owner allowed, with refunds to the owner, within a per-payment cap and a daily cap, until an expiry. The owner can revoke the agent in one call. The live record shows it refusing on chain.
 
-**A second finding, fixed in the repo (10 December, late).** A follow-up review found that the allowance capped each payment's amount but not its keeper fee, and anyone may deliver a payment and collect that fee. A leaked agent key could therefore pay an allowed contract with a link whose fee is most of the amount, deliver it itself, and take up to the daily cap. `AevdoorAllowance` now refuses any payment whose fee is more than 5% of it (`FeeTooHigh`), with a test of the attack, a test at the limit and a fuzz test; the agent refuses the same links before sending. The allowance deployed for the demo (`0xcD56…E660`, holding 0.08 tUSD8) predates this fix. Until it is redeployed, the agent's own check is what stops such links, so the demo allowance is kept small.
+**A second finding, fixed and redeployed (10 December, late).** A follow-up review found that the allowance capped each payment's amount but not its keeper fee, and anyone may deliver a payment and collect that fee. A leaked agent key could therefore pay an allowed contract with a link whose fee is most of the amount, deliver it itself, and take up to the daily cap. `AevdoorAllowance` now refuses any payment whose fee is more than 5% of it (`FeeTooHigh`), with a test of the attack, a test at the limit and a fuzz test; the agent refuses the same links before sending. The fixed allowance is deployed and source-verified at [`0x417f93A78aA7Cb87Fdf809De53e7b520B0924560`](https://explorer-test.qday.info/address/0x417f93A78aA7Cb87Fdf809De53e7b520B0924560?tab=contract). The earlier one, [`0xcD56…E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660), made the live payments and refusals in the record below and is superseded.
 
 ## Live on Aevum testnet
 
@@ -252,7 +252,8 @@ Everything below can be checked on the [Aevum explorer](https://explorer-test.qd
 | What | Address |
 | --- | --- |
 | **Aevdoor v2** | [`0xF173f2648bA53E11319bAF2bBd23331100e596AC`](https://explorer-test.qday.info/address/0xF173f2648bA53E11319bAF2bBd23331100e596AC?tab=contract) (verified) |
-| **AevdoorAllowance**, the demo agent's limits | [`0xcD56b247378e87D06AFE09e341d3f42d3084E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660?tab=contract) (verified; deployed before the keeper-fee cap, see [Security](#security-review-and-v2)) |
+| **AevdoorAllowance**, the demo agent's limits (with the keeper-fee cap) | [`0x417f93A78aA7Cb87Fdf809De53e7b520B0924560`](https://explorer-test.qday.info/address/0x417f93A78aA7Cb87Fdf809De53e7b520B0924560?tab=contract) (verified) |
+| AevdoorAllowance, first deployment: made rows 6a–7d and 9a below; superseded | [`0xcD56b247378e87D06AFE09e341d3f42d3084E660`](https://explorer-test.qday.info/address/0xcD56b247378e87D06AFE09e341d3f42d3084E660?tab=contract) (verified) |
 | Demo merchant: the starter kit's Checkout, unchanged | [`0x10042f6A36562eD085495219C61939d644302286`](https://explorer-test.qday.info/address/0x10042f6A36562eD085495219C61939d644302286?tab=contract) (verified, partial match: same code, different metadata) |
 | Aevdoor v1, superseded ([why](#security-review-and-v2)) | [`0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8`](https://explorer-test.qday.info/address/0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8?tab=contract) (verified) |
 | tUSD8 | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
@@ -433,7 +434,7 @@ tools/e2e-fork.sh                                   # address reuse in real tran
 (cd web && npm ci && npm run build) && tools/local-stack.sh
 ```
 
-Needs Foundry and Node 22. **Deploy your own:** `MERCHANT=0x… OWNER=0x… AGENT=0x… forge script script/DeployV2.s.sol --rpc-url aevum --account <keystore> --sender <OWNER> --broadcast --legacy` (Aevdoor, a demo Checkout and an agent allowance), or `script/Deploy.s.sol` for Aevdoor alone. When the public RPC is busy, pass `--gas-price 1gwei --rpc-timeout 180`. **Run the keeper and the site:** see [`deploy/README.md`](deploy/README.md).
+Needs Foundry and Node 22. **Deploy your own:** `MERCHANT=0x… OWNER=0x… AGENT=0x… forge script script/DeployV2.s.sol --rpc-url aevum --account <keystore> --sender <OWNER> --broadcast --legacy` (Aevdoor, a demo Checkout and an agent allowance), or `script/Deploy.s.sol` for Aevdoor alone. When the public RPC is busy, pass `--gas-price 1000000000 --timeout 180`. **Run the keeper and the site:** see [`deploy/README.md`](deploy/README.md).
 
 ## Roadmap
 
