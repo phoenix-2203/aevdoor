@@ -1,0 +1,3 @@
+/** The Aevdoor mark: an A that is also the door. The payment enters at the crossbar (gold) and
+ *  leaves as two paths, delivered (green) and returned (amber). */
+export const MARK = `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M8 34 20 6 32 34" fill="none" stroke="#dfe5f4" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M1.5 24h26.2" stroke="#c9b37e" stroke-width="2.4" stroke-linecap="round"/><path d="m27.7 24 10.8-6.5" stroke="#5fcfa5" stroke-width="2.4" stroke-linecap="round"/><path d="m27.7 24 10.8 6.5" stroke="#e9b261" stroke-width="2.4" stroke-linecap="round"/></svg>`;
