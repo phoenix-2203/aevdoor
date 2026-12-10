@@ -1,0 +1,16 @@
+# One domain serves the website and the keeper API. Caddy gets the HTTPS certificate itself.
+# Replace the domain and the path, then: sudo caddy reload --config /etc/caddy/Caddyfile
+aevdoor.duckdns.org {
+	encode gzip
+
+	# Keeper API: https://aevdoor.duckdns.org/api/health, /api/intents, /api/relay
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8791
+	}
+
+	# Website (built with: cd web && npm ci && npm run build)
+	handle {
+		root * /home/aevdoor/aevdoor/web/dist
+		file_server
+	}
+}
