@@ -164,7 +164,7 @@ contract AevdoorAllowanceTest is Test {
     }
 
     function testFuzz_neverMoreThanTheDailyCap(uint8 n, uint256 price) public {
-        price = bound(price, 1, 4.99e6);
+        price = bound(price, 190_000, 4.99e6); // the 0.01 fee must be at most 5% of each payment
         uint256 spent;
         vm.startPrank(agent);
         for (uint256 k; k < uint256(n) % 30; ++k) {
@@ -180,5 +180,39 @@ contract AevdoorAllowanceTest is Test {
         vm.stopPrank();
         assertLe(allowance.spentToday(), 20e6);
         assertEq(token.balanceOf(address(allowance)), 100e6 - spent);
+    }
+
+    /// A leaked agent key paying a link whose keeper fee is most of the amount, then delivering it itself
+    /// to collect the fee: refused, because the fee is capped at 5% of the payment.
+    function test_feeHeavyLinkIsRefused() public {
+        Aevdoor.Intent memory i = _order(keccak256("fee-drain"), 10_000);
+        i.keeperFee = 490_000;
+        i.minAmount = 500_000;
+        i.maxAmount = 500_000;
+        vm.prank(agent);
+        vm.expectRevert(abi.encodeWithSelector(AevdoorAllowance.FeeTooHigh.selector, 490_000, 25_000));
+        allowance.pay(i, 500_000);
+    }
+
+    function test_feeAtTheCapIsAllowed() public {
+        Aevdoor.Intent memory i = _order(keccak256("fee-at-cap"), 190_000); // 0.20 total, 0.01 fee = 5%
+        vm.prank(agent);
+        allowance.pay(i, 200_000);
+    }
+
+    function testFuzz_feeNeverAboveFivePercent(uint256 fee, uint256 amount) public {
+        amount = bound(amount, 1, 5e6);
+        fee = bound(fee, 0, amount);
+        Aevdoor.Intent memory i = _order(keccak256("fee-fuzz"), 0);
+        i.keeperFee = fee;
+        i.minAmount = amount;
+        i.maxAmount = amount;
+        vm.prank(agent);
+        if (fee * 10_000 > amount * 500) {
+            vm.expectRevert();
+            allowance.pay(i, amount);
+        } else {
+            try allowance.pay(i, amount) {} catch {}
+        }
     }
 }

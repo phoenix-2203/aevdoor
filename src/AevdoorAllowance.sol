@@ -10,12 +10,17 @@ import {Aevdoor, SafeToken} from "./Aevdoor.sol";
 ///         The owner can stop the agent in one call. Every payment is an event: the audit trail.
 /// @dev The agent never holds the money. If its key leaks, or a prompt talks it into a bad payment, the most
 ///      it can move is today's remaining cap, only into allowed contracts, and nothing comes back to it.
+///      Anyone may deliver a payment and earn its keeper fee, so the fee is capped too (MAX_FEE_BPS of the
+///      payment): otherwise a leaked key could pay a link whose fee is most of the amount and deliver it itself.
 contract AevdoorAllowance {
     using SafeToken for address;
 
     Aevdoor public immutable AEVDOOR;
     address public immutable TOKEN;
     address public immutable owner;
+
+    /// @notice The most of a payment that may go to whoever delivers it: 5%.
+    uint256 public constant MAX_FEE_BPS = 500;
 
     address public agent; // address(0) once revoked
     uint256 public perPayment;
@@ -41,6 +46,7 @@ contract AevdoorAllowance {
     error OverDailyCap(uint256 spentAfter, uint256 cap);
     error AmountOutsideIntent(uint256 amount, uint256 min, uint256 max);
     error IntentExpired();
+    error FeeTooHigh(uint256 fee, uint256 max);
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
@@ -83,6 +89,8 @@ contract AevdoorAllowance {
             revert AmountOutsideIntent(amount, intent.minAmount, intent.maxAmount);
         }
         if (amount > perPayment) revert OverPerPayment(amount, perPayment);
+        uint256 maxFee = (amount * MAX_FEE_BPS) / 10_000;
+        if (intent.keeperFee > maxFee) revert FeeTooHigh(intent.keeperFee, maxFee);
 
         uint64 d = uint64(block.timestamp / 1 days);
         uint256 spent = d == day ? spentToday : 0;
