@@ -11,3 +11,4 @@ keeper-state.json.tmp
 web/dist/
 web/test/shots/
 shots/
+live-run-*.md
