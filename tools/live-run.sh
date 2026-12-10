@@ -11,6 +11,7 @@
 # The agent's steps (6-7) sign with the agent's own key, read from Claude Desktop's config on a Mac or
 # from AGENT_KEY. It is never printed. Without it, those steps are skipped.
 set -euo pipefail
+# Aevum charges 1 gwei; passing it (and a long RPC timeout) avoids eth_gasPrice, which can hang when the RPC is busy.
 
 RPC=https://rpc-test.qday.info
 DOOR=${AEVDOOR:?set AEVDOOR to the v2 contract}
@@ -51,7 +52,7 @@ now() { cast block latest -f timestamp --rpc-url "$RPC"; }
 # send <auth...> -- <cast send args>: sends, waits, fails on revert, prints the hash
 send() {
   local who=() ; while [ "$1" != "--" ]; do who+=("$1"); shift; done; shift
-  local out; out=$(cast send "$@" "${who[@]}" --rpc-url "$RPC" --legacy --json) || fail "cast send $*"
+  local out; out=$(cast send "$@" "${who[@]}" --rpc-url "$RPC" --legacy --gas-price 1gwei --rpc-timeout 180 --json) || fail "cast send $*"
   python3 -c 'import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if r["status"] in ("0x1",1) else 1)' "$out" || fail "reverted: $*"
   python3 -c 'import json,sys; print(json.loads(sys.argv[1])["transactionHash"])' "$out"
 }
@@ -59,7 +60,7 @@ send() {
 # reverts; fails unless it reverted. The failed transaction is the on-chain record of the refusal.
 refused() {
   local who=() ; while [ "$1" != "--" ]; do who+=("$1"); shift; done; shift
-  local out; out=$(cast send "$@" "${who[@]}" --rpc-url "$RPC" --legacy --gas-limit 400000 --json 2>/dev/null) || fail "could not send: $*"
+  local out; out=$(cast send "$@" "${who[@]}" --rpc-url "$RPC" --legacy --gas-price 1gwei --rpc-timeout 180 --gas-limit 400000 --json 2>/dev/null) || fail "could not send: $*"
   python3 -c 'import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if r["status"] in ("0x0",0) else 1)' "$out" || fail "expected a refusal: $*"
   python3 -c 'import json,sys; print(json.loads(sys.argv[1])["transactionHash"])' "$out"
 }
@@ -182,8 +183,8 @@ fi
 
 echo "   sweeping the throwaway keeper's fees and tQDAY back"
 KB=$(bal "$K"); [ "$KB" -gt 0 ] && send --private-key "$KK" -- $TUSD8 'transfer(address,uint256)' "$ME" "$KB" >/dev/null
-GP=$(cast gas-price --rpc-url "$RPC"); LEFT=$(cast balance "$K" --rpc-url "$RPC"); FEE=$((GP * 21000))
-[ "$LEFT" -gt "$FEE" ] && send --private-key "$KK" -- "$ME" --value $((LEFT - FEE)) --gas-limit 21000 --gas-price "$GP" >/dev/null || true
+GP=1000000000; LEFT=$(cast balance "$K" --rpc-url "$RPC"); FEE=$((GP * 21000))
+[ "$LEFT" -gt "$FEE" ] && send --private-key "$KK" -- "$ME" --value $((LEFT - FEE)) --gas-limit 21000 >/dev/null || true
 [ "$(bal "$DOOR")" = "0" ] || fail "Aevdoor holds tUSD8 after the run"
 
 OUT="live-run-v2-$TS.md"

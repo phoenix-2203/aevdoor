@@ -9,6 +9,7 @@
 #
 # Needs about 0.2 tUSD8; the invoice's 0.15 is paid to the same account (it is the merchant).
 set -euo pipefail
+# Aevum charges 1 gwei; passing it (and a long RPC timeout) avoids eth_gasPrice, which can hang when the RPC is busy.
 RPC=https://rpc-test.qday.info
 DOOR=${AEVDOOR:?set AEVDOOR to the v2 contract}
 INVOICELINK=0xF34b15038D3235BA70E2Da10697E1BFAc4eA2da0
@@ -31,7 +32,7 @@ fi
 [ ${#AUTH[@]} -gt 0 ] || { echo "pass --account <keystore> or --private-key" >&2; exit 1; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 send() {
-  local out; out=$(cast send "$@" "${AUTH[@]}" --rpc-url "$RPC" --legacy --json) || fail "cast send $*"
+  local out; out=$(cast send "$@" "${AUTH[@]}" --rpc-url "$RPC" --legacy --gas-price 1gwei --rpc-timeout 180 --json) || fail "cast send $*"
   python3 -c 'import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if r["status"] in ("0x1",1) else 1)' "$out" || fail "reverted: $*"
   python3 -c 'import json,sys; print(json.loads(sys.argv[1])["transactionHash"])' "$out"
 }
