@@ -8,6 +8,27 @@ import {AevdoorAllowance} from "../src/AevdoorAllowance.sol";
 import {MockTUSD8} from "./mocks/MockTUSD8.sol";
 import {Checkout} from "./external/Checkout.sol";
 
+/// An invoice contract where anyone creates an invoice naming themselves as the payee (like InvoiceLink).
+contract OpenInvoice {
+    IERC20 immutable token;
+    mapping(bytes32 => address) public payee;
+    mapping(bytes32 => uint256) public amountOf;
+
+    constructor(IERC20 t) {
+        token = t;
+    }
+
+    function createInvoice(bytes32 id, uint256 amount) external {
+        require(payee[id] == address(0), "exists");
+        payee[id] = msg.sender;
+        amountOf[id] = amount;
+    }
+
+    function pay(bytes32 id) external {
+        require(token.transferFrom(msg.sender, payee[id], amountOf[id]), "transfer");
+    }
+}
+
 contract AevdoorAllowanceTest is Test {
     MockTUSD8 token;
     Aevdoor door;
@@ -214,5 +235,49 @@ contract AevdoorAllowanceTest is Test {
         } else {
             try allowance.pay(i, amount) {} catch {}
         }
+    }
+
+    /// Known limit, kept as a test: the allowlist names contracts, not payees. If the owner allows a contract
+    /// where anyone can create an invoice naming themselves (InvoiceLink works this way), a leaked agent key
+    /// can pay an attacker's own invoice within the caps. Only allow contracts whose payee is fixed at deploy,
+    /// like the starter kit's Checkout. The demo deployment scripts no longer allow InvoiceLink by default.
+    function test_knownLimit_aContractWithOpenPayeesLetsAnyoneBeThePayee() public {
+        OpenInvoice open = new OpenInvoice(IERC20(address(token)));
+        vm.prank(owner);
+        allowance.setTarget(address(open), true);
+        vm.prank(attacker);
+        open.createInvoice("mine", 4_750_000);
+
+        Aevdoor.Intent memory i;
+        i.target = address(open);
+        i.callData = abi.encodeCall(OpenInvoice.pay, (bytes32("mine")));
+        i.amountOffset = door.NO_AMOUNT();
+        i.refundTo = owner;
+        i.minAmount = 5e6;
+        i.maxAmount = 5e6;
+        i.keeperFee = 250_000; // exactly 5%
+        i.expiry = uint64(block.timestamp + 1 days);
+        vm.prank(agent);
+        allowance.pay(i, 5e6);
+        vm.prank(attacker);
+        assertTrue(door.land(i));
+        assertEq(token.balanceOf(attacker), 4_750_000 + 250_000); // the invoice plus the fee: all of it
+    }
+
+    /// With only the fixed-payee Checkout allowed, the same leaked key can't pay anyone else.
+    function test_fixedPayeeAllowlistStopsTheSameAttack() public {
+        OpenInvoice open = new OpenInvoice(IERC20(address(token)));
+        Aevdoor.Intent memory i;
+        i.target = address(open);
+        i.callData = abi.encodeCall(OpenInvoice.pay, (bytes32("mine")));
+        i.amountOffset = door.NO_AMOUNT();
+        i.refundTo = owner;
+        i.minAmount = 5e6;
+        i.maxAmount = 5e6;
+        i.keeperFee = 250_000;
+        i.expiry = uint64(block.timestamp + 1 days);
+        vm.prank(agent);
+        vm.expectRevert(abi.encodeWithSelector(AevdoorAllowance.TargetNotAllowed.selector, address(open)));
+        allowance.pay(i, 5e6);
     }
 }
