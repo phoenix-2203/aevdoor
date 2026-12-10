@@ -22,6 +22,9 @@ jobs:
       - name: No Cancun opcodes (Aevum runs Shanghai)
         run: node tools/check-shanghai.mjs
       - run: forge test -vv
+      - name: SDK tests (including the address vector shared with test_sdkVector)
+        working-directory: sdk
+        run: npm ci && npm test
 
   fork:
     # The same flows against the real tUSD8 on a fork of Aevum testnet. Needs the public RPC,

@@ -1,0 +1,26 @@
+{
+  "name": "aevdoor",
+  "version": "0.1.0",
+  "description": "Deposit addresses that call a contract when tUSD8 arrives, on QDay's Aevum testnet",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": ["src"],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "gen-abi": "node scripts/gen-abi.mjs"
+  },
+  "license": "MIT",
+  "peerDependencies": {
+    "viem": "^2.21.0"
+  },
+  "devDependencies": {
+    "viem": "^2.21.0"
+  }
+}

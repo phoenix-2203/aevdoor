@@ -92,6 +92,26 @@ contract AevdoorTest is Test {
         assertTrue(door.addressOf(j) != a, "fee");
     }
 
+    /// The same vector is asserted in sdk/test/sdk.test.js: the SDK and the contract must agree on
+    /// every intent hash and deposit address.
+    function test_sdkVector() public {
+        address factory = 0x00000000000000000000000000000000000aE0D0;
+        deployCodeTo("Aevdoor.sol:Aevdoor", abi.encode(address(token)), factory);
+        Aevdoor.Intent memory i;
+        i.target = 0x1111111111111111111111111111111111111111;
+        i.callData = abi.encodePacked(
+            bytes4(0x2c44d3e1), bytes32(0xabababababababababababababababababababababababababababababababab), uint256(5)
+        );
+        i.amountOffset = type(uint32).max;
+        i.refundTo = 0x2222222222222222222222222222222222222222;
+        i.minAmount = 5_010_000;
+        i.keeperFee = 10_000;
+        i.expiry = 1_800_000_000;
+        i.ref = 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd;
+        assertEq(Aevdoor(factory).intentHash(i), 0x4b45fc6eaad97091668560764fca222f1383bde9e8ec1cc5807950751a79ebaf);
+        assertEq(Aevdoor(factory).addressOf(i), 0xCF7516C4854bc417E9386e5ceb3Ddce728b68D38);
+    }
+
     // ------------------------------------------------------------------ happy path
 
     function test_plainTransferLandsInVault() public {
