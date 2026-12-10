@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: forge fmt --check src script test/Aevdoor.t.sol test/mocks test/fork
+      - run: forge build --sizes
+      - name: No Cancun opcodes (Aevum runs Shanghai)
+        run: node tools/check-shanghai.mjs
+      - run: forge test -vv
+
+  fork:
+    # The same flows against the real tUSD8 on a fork of Aevum testnet. Needs the public RPC,
+    # so it runs as its own job and an RPC outage can't hide a failing unit test.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: forge test --match-path 'test/fork/*' -vv
+        env:
+          AEVUM_FORK: "1"
