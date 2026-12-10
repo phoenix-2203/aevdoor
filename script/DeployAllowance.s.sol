@@ -14,10 +14,10 @@ import {AevdoorAllowance} from "../src/AevdoorAllowance.sol";
 /// OWNER is required and must be the broadcasting wallet: it receives refunds and can revoke the agent.
 /// (Inside a Forge script, msg.sender is Foundry's default sender unless --sender is given, so the owner
 /// is never taken from msg.sender.) Optional: PER_PAYMENT (0.5 tUSD8), PER_DAY (1), DAYS (14),
-/// FUND (0.5 tUSD8), EXTRA_TARGET (InvoiceLink).
+/// FUND (0.5 tUSD8), EXTRA_TARGET (none: allow only
+/// contracts whose payee is fixed at deploy; InvoiceLink lets anyone name themselves payee).
 contract DeployAllowance is Script {
     address constant TUSD8 = 0x456569838f1d43009A91ebA4263147Afd7233483;
-    address constant INVOICELINK = 0xF34b15038D3235BA70E2Da10697E1BFAc4eA2da0;
     address constant FOUNDRY_DEFAULT_SENDER = 0x1804c8AB1F12E6bbf3894d4083f33e07309d1f38;
 
     function run() external returns (AevdoorAllowance allowance) {
@@ -29,7 +29,7 @@ contract DeployAllowance is Script {
         Aevdoor door = Aevdoor(vm.envAddress("AEVDOOR"));
         require(door.TOKEN() == TUSD8, "AEVDOOR is not an Aevdoor for tUSD8");
         address checkout = vm.envAddress("CHECKOUT");
-        address extra = vm.envOr("EXTRA_TARGET", INVOICELINK);
+        address extra = vm.envOr("EXTRA_TARGET", address(0));
         uint256 fund = vm.envOr("FUND", uint256(500_000));
 
         address[] memory targets = new address[](extra.code.length == 0 ? 1 : 2);

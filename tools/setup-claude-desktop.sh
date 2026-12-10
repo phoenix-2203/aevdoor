@@ -15,6 +15,12 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIG="${CLAUDE_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"
 AEVDOOR="${AEVDOOR:?set AEVDOOR to the Aevdoor v2 contract}"
 ALLOWANCE="${ALLOWANCE:-}"
+if [ -z "$ALLOWANCE" ]; then
+  echo "WARNING: ALLOWANCE is not set. The agent will pay from its own wallet with limits kept only in"
+  echo "the MCP process (5 tUSD8 a payment, 20 a day), not enforced on chain. For on-chain limits, deploy an"
+  echo "AevdoorAllowance (script/DeployAllowance.s.sol) and run this again with ALLOWANCE=<its address>."
+  if [ -t 0 ]; then read -r -p "Continue without on-chain limits? [y/N] " ok; [ "$ok" = "y" ] || exit 1; fi
+fi
 NODE="$(command -v node || true)"
 
 if [ "$(uname)" != "Darwin" ] && [ -z "${CLAUDE_CONFIG:-}" ]; then
