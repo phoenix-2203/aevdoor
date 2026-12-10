@@ -13,7 +13,10 @@ jobs:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: stable
+          # Pinned: forge 1.10.1's in-test isolation keeps a self-destructed account's nonce, which a
+          # real node clears, so the reuse tests fail there for a test-harness reason. tools/e2e-fork.sh
+          # proves reuse with real transactions on any version.
+          version: v1.5.1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -36,7 +39,12 @@ jobs:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: stable
+          # Pinned: forge 1.10.1's in-test isolation keeps a self-destructed account's nonce, which a
+          # real node clears, so the reuse tests fail there for a test-harness reason. tools/e2e-fork.sh
+          # proves reuse with real transactions on any version.
+          version: v1.5.1
       - run: forge test --match-path 'test/fork/*' -vv
         env:
           AEVUM_FORK: "1"
+      - name: End to end in real transactions on a fork of Aevum (address reuse)
+        run: tools/e2e-fork.sh
