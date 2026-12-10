@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { getAbiItem, getAddress, decodeEventLog } from "viem";
 import {
+  AEVUM,
   aevdoorAbi,
+  tokenTransferWithAuthorizationAbi,
   depositAddress,
   getLogsChunked,
   intentHash,
@@ -196,6 +198,39 @@ export class Keeper {
       stopped = true;
       clearTimeout(timer);
     };
+  }
+
+  /**
+   * Gasless payment: submits a payer's signed tUSD8 transferWithAuthorization (EIP-3009) to a deposit
+   * address, so the payer needs no tQDAY. The keeper pays the gas, so it only relays transfers to an
+   * address it is watching, for at most 10x that intent's minimum, valid for at most a day. The token
+   * checks the signature; the call is simulated before it is sent.
+   */
+  async relay({ from, to, value, validAfter, validBefore, nonce, signature }) {
+    if (!this.wc) throw new Error("this keeper has no key, so it can't relay");
+    const entry = this.get(to);
+    if (!entry) throw new Error("not a deposit address this keeper watches; register the intent first");
+    const v = BigInt(value);
+    if (v <= 0n || v > entry.intent.minAmount * 10n) throw new Error("amount out of range for this intent");
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    if (BigInt(validBefore) > now + 86_400n) throw new Error("authorization must expire within a day");
+    if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) throw new Error("signature must be 65 bytes of hex");
+    const r = `0x${signature.slice(2, 66)}`;
+    const s = `0x${signature.slice(66, 130)}`;
+    let yParity = parseInt(signature.slice(130, 132), 16);
+    if (yParity < 27) yParity += 27;
+    const { request } = await this.pc.simulateContract({
+      account: this.wc.account,
+      address: AEVUM.token,
+      abi: tokenTransferWithAuthorizationAbi,
+      functionName: "transferWithAuthorization",
+      args: [getAddress(from), entry.address, v, BigInt(validAfter), BigInt(validBefore), nonce, yParity, r, s],
+    });
+    const hash = await this.wc.writeContract({ ...request, type: "legacy" });
+    const receipt = await this.pc.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error(`relay reverted in ${hash}`);
+    this.log(`${entry.address}: relayed a gasless payment of ${v} from ${from} in ${hash}`);
+    return hash;
   }
 
   /** What the web app and agents read about one address. */

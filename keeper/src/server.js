@@ -34,6 +34,7 @@ function readBody(req) {
  *   GET  /health                 keeper and chain state
  *   POST /intents                { "intent": "<link param>" } or { "intent": {...} }: watch it, get its address
  *   GET  /intents/:address       the intent, its live status and every outcome so far
+ *   POST /relay                  a signed EIP-3009 transferWithAuthorization to a watched address (gasless pay)
  */
 export function createApi(keeper, { chainId }) {
   return createServer(async (req, res) => {
@@ -70,6 +71,21 @@ export function createApi(keeper, { chainId }) {
           return json(res, 200, { address, explanation: explain(intent) });
         } catch (e) {
           return json(res, 400, { error: e.message });
+        }
+      }
+
+      if (req.method === "POST" && url.pathname === "/relay") {
+        let body;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch {
+          return json(res, 400, { error: "send JSON" });
+        }
+        try {
+          const hash = await keeper.relay(body);
+          return json(res, 200, { hash });
+        } catch (e) {
+          return json(res, 400, { error: e.shortMessage ?? e.message });
         }
       }
 

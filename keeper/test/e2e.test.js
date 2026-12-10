@@ -10,7 +10,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPublicClient, createTestClient, createWalletClient, http, keccak256, toHex, getAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { aevum, AEVUM, checkoutIntent, intentToParam, depositAddress, aevdoorAbi, checkoutAbi } from "aevdoor";
+import { aevum, AEVUM, checkoutIntent, intentToParam, depositAddress, aevdoorAbi, checkoutAbi, gaslessTransferTypedData } from "aevdoor";
 import { Keeper } from "../src/keeper.js";
 import { createApi } from "../src/server.js";
 
@@ -22,6 +22,7 @@ const HOLDER = "0x4551B2a3dE4F43e6613E23edf798Ab4FB0211564"; // holds tUSD8 on A
 const DEPLOYER = privateKeyToAccount("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"); // anvil dev keys
 const KEEPER = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
 const PAYER = privateKeyToAccount("0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a");
+const GASLESS = privateKeyToAccount(`0x${"7".repeat(64)}`); // gets tUSD8 but never any tQDAY
 const MERCHANT = "0x000000000000000000000000000000000000bEEF";
 const erc20 = [
   { type: "function", name: "transfer", stateMutability: "nonpayable", inputs: [{ type: "address" }, { type: "uint256" }], outputs: [{ type: "bool" }] },
@@ -66,6 +67,7 @@ before(async () => {
   await testClient.setBalance({ address: HOLDER, value: 10n ** 20n });
   const holder = createWalletClient({ account: HOLDER, chain, transport: http(RPC) });
   await pc.waitForTransactionReceipt({ hash: await holder.writeContract({ address: AEVUM.token, abi: erc20, functionName: "transfer", args: [PAYER.address, 50_000_000n], type: "legacy" }) });
+  await pc.waitForTransactionReceipt({ hash: await holder.writeContract({ address: AEVUM.token, abi: erc20, functionName: "transfer", args: [GASLESS.address, 5_000_000n], type: "legacy" }) });
 
   stateDir = mkdtempSync(join(tmpdir(), "aevdoor-keeper-"));
   keeper = await new Keeper({
@@ -159,4 +161,32 @@ test("API refuses invalid and malformed intents", { skip: !RUN }, async () => {
   assert.equal((await post("not json")).status, 400);
   assert.equal((await post(JSON.stringify({ intent: "%%%" }))).status, 400);
   assert.equal((await fetch(`${apiUrl}/intents/0x0000000000000000000000000000000000000001`)).status, 404);
+});
+
+test("gasless: a payer with no tQDAY signs once, the keeper relays and lands it", { skip: !RUN }, async () => {
+  assert.equal(await pc.getBalance({ address: GASLESS.address }), 0n, "no gas token at all");
+  const orderId = keccak256(toHex("keeper-e2e-gasless"));
+  const intent = checkoutIntent({ checkout, orderId, price: 2_000_000n, refundTo: GASLESS.address, keeperFee: 10_000n, expiry: (await now()) + 86_400n });
+  const post = (path, body) => fetch(`${apiUrl}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body, (_, v) => (typeof v === "bigint" ? v.toString() : v)) });
+  const { address } = await (await post("/intents", { intent: intentToParam(intent) })).json();
+
+  const td = gaslessTransferTypedData({ from: GASLESS.address, intent, factory, value: 2_010_000n, validBefore: BigInt(Math.floor(Date.now() / 1000) + 3600) });
+  const signature = await GASLESS.signTypedData(td);
+  assert.equal(td.message.to, address);
+
+  const tampered = `${signature.slice(0, 10)}${signature[10] === "0" ? "1" : "0"}${signature.slice(11)}`;
+  assert.equal((await post("/relay", { ...td.message, signature: tampered })).status, 400, "a bad signature is refused");
+  const elsewhere = await post("/relay", { ...td.message, to: PAYER.address, signature });
+  assert.equal(elsewhere.status, 400, "only watched deposit addresses");
+  assert.match((await elsewhere.json()).error, /not a deposit address/);
+
+  const ok = await post("/relay", { ...td.message, signature });
+  assert.equal(ok.status, 200, JSON.stringify(await ok.clone().json()));
+  assert.equal(await balance(address), 2_010_000n);
+  assert.equal((await post("/relay", { ...td.message, signature })).status, 400, "a signature can't be replayed");
+
+  const sent = await keeper.tick();
+  assert.equal(sent.length, 1);
+  assert.equal(await pc.readContract({ address: checkout, abi: checkoutAbi, functionName: "isPaid", args: [orderId] }), true);
+  assert.equal(await pc.getBalance({ address: GASLESS.address }), 0n, "still no gas token: the payer never paid gas");
 });
