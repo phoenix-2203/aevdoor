@@ -65,7 +65,7 @@ const DAMAGED =
  * per-payment cap, a daily cap, an expiry and revocation. The checks here run first, to explain a
  * refusal before anything is sent.
  */
-export function createAgent({ publicClient, walletClient, factory, allowance, keeper, limits = {}, now = () => Math.floor(Date.now() / 1000), fetchFn = globalThis.fetch }) {
+export function createAgent({ publicClient, walletClient, factory, allowance, keeper, lookbackBlocks = 50_000, limits = {}, now = () => Math.floor(Date.now() / 1000), fetchFn = globalThis.fetch }) {
   const allow = allowance ? getAddress(allowance) : null;
   const door = getAddress(factory);
   const maxPerPayment = limits.maxPerPayment ?? parseUnits("5", 6);
@@ -86,8 +86,15 @@ export function createAgent({ publicClient, walletClient, factory, allowance, ke
     const lch = await codeHash();
     const fits = (intent) => depositAddress({ factory: door, intent, landerCodeHash: lch }) === want;
     const head = await publicClient.getBlockNumber({ cacheTime: 0 });
-    const from = head > 50_000n ? head - 50_000n : 0n;
-    for (const l of await getLogsChunked(publicClient, { address: door, event: ANNOUNCED, args: { depositAddress: want }, fromBlock: from, toBlock: head })) {
+    const back = BigInt(lookbackBlocks);
+    const from = head > back ? head - back : 0n;
+    let logs = [];
+    try {
+      logs = await getLogsChunked(publicClient, { address: door, event: ANNOUNCED, args: { depositAddress: want }, fromBlock: from, toBlock: head });
+    } catch {
+      // a slow or failing log search falls through to the keeper
+    }
+    for (const l of logs) {
       if (fits(l.args.intent)) return { intent: normalizeIntent(l.args.intent), source: `its on-chain announcement in block ${l.blockNumber}` };
     }
     if (keeper && fetchFn) {

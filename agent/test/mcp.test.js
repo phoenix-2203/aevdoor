@@ -225,7 +225,7 @@ test("with a damaged link, the deposit address alone finds the payment, and it m
   const intent = await order("agent-by-address", 1_000_000n);
   const addr = depositAddress({ factory, intent });
   keeper.register(intent, "test");
-  const agent = createAgent({ publicClient: pc, factory, keeper: "http://keeper.test", fetchFn: keeperFetch() });
+  const agent = createAgent({ publicClient: pc, factory, lookbackBlocks: 200, keeper: "http://keeper.test", fetchFn: keeperFetch() });
   const r = await agent.explain({ link: damage(link(intent)), address: addr, expectedAmount: "1.01" });
   assert.equal(r.ok, true, r.problems.join("; "));
   assert.equal(r.depositAddress, addr);
@@ -238,7 +238,7 @@ test("a keeper that answers with a different payment is not believed", { skip: !
   const intent = await order("agent-lying-keeper", 1_000_000n);
   const other = await order("agent-lying-keeper-other", 1_000_000n);
   keeper.register(intent, "test");
-  const agent = createAgent({ publicClient: pc, factory, keeper: "http://keeper.test", fetchFn: keeperFetch(other) });
+  const agent = createAgent({ publicClient: pc, factory, lookbackBlocks: 200, keeper: "http://keeper.test", fetchFn: keeperFetch(other) });
   await assert.rejects(agent.explain({ address: depositAddress({ factory, intent }) }), /knows no payment/);
 });
 
@@ -247,7 +247,7 @@ test("an announced payment is found on chain by its address, without the keeper"
   const w = createWalletClient({ account: AGENT, chain, transport: http(RPC) });
   const { announce } = await import("aevdoor");
   await pc.waitForTransactionReceipt({ hash: await announce(w, factory, intent) });
-  const agent = createAgent({ publicClient: pc, factory });
+  const agent = createAgent({ publicClient: pc, factory, lookbackBlocks: 200 }); // a fork answers older logs from the public RPC
   const r = await agent.explain({ address: depositAddress({ factory, intent }) });
   assert.equal(r.ok, true, r.problems.join("; "));
   assert.match(r.source, /on-chain announcement/);
