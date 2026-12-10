@@ -11,6 +11,13 @@ evm_version = "shanghai"
 optimizer = true
 optimizer_runs = 10_000
 fuzz = { runs = 512 }
+# Run every top-level call as its own transaction, like the real chain. Needed so a lander's
+# SELFDESTRUCT takes effect between calls and address reuse is tested the way Aevum executes it.
+isolate = true
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+]
 
 [rpc_endpoints]
 aevum = "https://rpc-test.qday.info"
