@@ -350,7 +350,8 @@ export const announce = (walletClient, factory, intent, opts) => write(walletCli
 
 /** eth_getLogs in spans the RPC accepts (Aevum: at most 1,000 blocks). */
 export async function getLogsChunked(publicClient, { address, event, args, fromBlock, toBlock, step = 950n }) {
-  const end = toBlock ?? (await publicClient.getBlockNumber());
+  // cacheTime 0: viem otherwise reuses a block number up to ~4 s old, which hides the newest logs.
+  const end = toBlock ?? (await publicClient.getBlockNumber({ cacheTime: 0 }));
   const logs = [];
   for (let from = BigInt(fromBlock); from <= end; from += BigInt(step)) {
     const to = from + BigInt(step) - 1n > end ? end : from + BigInt(step) - 1n;
