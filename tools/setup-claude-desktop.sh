@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Adds the Aevdoor agent to Claude Desktop (macOS), with its own new testnet wallet.
+#   tools/setup-claude-desktop.sh
+# - installs the agent's dependencies
+# - creates a new wallet for the agent (or keeps the one already configured) and writes its key
+#   straight into Claude Desktop's config: the key is never printed
+# - backs up the existing config and keeps every other MCP server in it
+# Then fund the printed address with a little tQDAY and tUSD8, and restart Claude Desktop.
+# Aevum testnet only: the agent's wallet should never hold anything of value.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+CONFIG="${CLAUDE_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"
+AEVDOOR="${AEVDOOR:-0xF2FDb8800D428A6d713B03c500C7338C12c82Ae8}"
+NODE="$(command -v node || true)"
+
+[ -n "$NODE" ] || { echo "Node is not installed. Install Node 22 or newer, then run this again."; exit 1; }
+MAJOR="$("$NODE" -p 'process.versions.node.split(".")[0]')"
+[ "$MAJOR" -ge 20 ] || { echo "Node $MAJOR is too old: install Node 22 or newer."; exit 1; }
+
+echo "Installing the agent's dependencies..."
+(cd "$REPO/sdk" && npm ci --silent) && (cd "$REPO/agent" && npm ci --silent)
+
+mkdir -p "$(dirname "$CONFIG")"
+[ -f "$CONFIG" ] && cp "$CONFIG" "$CONFIG.bak-before-aevdoor-$(date +%Y%m%d%H%M%S)"
+
+cd "$REPO/agent"
+CONFIG="$CONFIG" AEVDOOR="$AEVDOOR" NODE_BIN="$NODE" ENTRY="$REPO/agent/src/index.js" "$NODE" --input-type=module -e '
+import fs from "node:fs";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+const path = process.env.CONFIG;
+let cfg = {};
+if (fs.existsSync(path) && fs.readFileSync(path, "utf8").trim()) cfg = JSON.parse(fs.readFileSync(path, "utf8"));
+cfg.mcpServers ??= {};
+const old = cfg.mcpServers.aevdoor?.env?.AGENT_PRIVATE_KEY;
+const key = /^0x[0-9a-fA-F]{64}$/.test(old ?? "") ? old : generatePrivateKey();
+cfg.mcpServers.aevdoor = {
+  command: process.env.NODE_BIN,
+  args: [process.env.ENTRY],
+  env: { AEVDOOR: process.env.AEVDOOR, AGENT_PRIVATE_KEY: key, MAX_PER_PAYMENT: "5", DAILY_CAP: "20" },
+};
+fs.writeFileSync(path, JSON.stringify(cfg, null, 2) + "\n", { mode: 0o600 });
+fs.chmodSync(path, 0o600);
+console.log((old === key ? "Kept the existing agent wallet: " : "New agent wallet: ") + privateKeyToAccount(key).address);
+console.log("MCP servers in the config: " + Object.keys(cfg.mcpServers).join(", "));
+' | tee /tmp/aevdoor-agent-setup.txt
+
+ADDR="$(grep -o '0x[0-9a-fA-F]\{40\}' /tmp/aevdoor-agent-setup.txt | head -1)"
+rm -f /tmp/aevdoor-agent-setup.txt
+cat <<EOF
+
+Done. Config: $CONFIG
+Fund the agent from your testnet wallet (replace NAME with your keystore, from: cast wallet list):
+  cast send $ADDR --value 0.05ether --legacy --rpc-url https://rpc-test.qday.info --account NAME
+  cast send 0x456569838f1d43009A91ebA4263147Afd7233483 "transfer(address,uint256)" $ADDR 3000000 --legacy --rpc-url https://rpc-test.qday.info --account NAME
+Then quit Claude Desktop completely (Cmd+Q) and open it again. The agent's tools are
+explain_payment, pay and payment_status.
+EOF

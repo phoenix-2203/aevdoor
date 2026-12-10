@@ -81,6 +81,8 @@ The page follows delivery by itself: arrived, delivered, paid, with explorer lin
 
 **From an AI agent.** Add the MCP server to your client:
 
+On a Mac, `tools/setup-claude-desktop.sh` does this for you: it gives the agent its own new testnet wallet, writes the key straight into Claude Desktop's config without printing it, and keeps your other servers. Or by hand:
+
 ```json
 { "mcpServers": { "aevdoor": {
     "command": "node", "args": ["/path/to/aevdoor/agent/src/index.js"],
