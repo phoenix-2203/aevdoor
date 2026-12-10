@@ -57,3 +57,7 @@ jobs:
           cd keeper && npm ci && npm test
         env:
           AEVUM_FORK: "1"
+      - name: AI agent (MCP) end to end on a fork of Aevum
+        run: cd agent && npm ci && npm test
+        env:
+          AEVUM_FORK: "1"
