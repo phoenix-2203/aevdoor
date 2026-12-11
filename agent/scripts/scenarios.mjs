@@ -25,7 +25,8 @@ const GAS = { gasPrice: 1_000_000_000n, type: "legacy" };
 
 const erc20 = parseAbi(["function transfer(address,uint256) returns (bool)", "function balanceOf(address) view returns (uint256)"]);
 const checkoutAbi = parseAbi(["function isPaid(bytes32) view returns (bool)"]);
-const pc = createPublicClient({ chain: aevum, transport: http(RPC, { timeout: 180_000, retryCount: 5 }) });
+const transport = () => http(RPC, { timeout: 120_000, retryCount: 8, retryDelay: 5_000 });
+const pc = createPublicClient({ chain: aevum, transport: transport() });
 
 function fail(m) {
   console.error(`FAIL: ${m}`);
@@ -34,7 +35,7 @@ function fail(m) {
 function wallet(name) {
   const [{ private_key }] = JSON.parse(fs.readFileSync(path.join(DIR, `${name}.json`), "utf8"));
   const account = privateKeyToAccount(private_key);
-  return { name, account, address: account.address, wc: createWalletClient({ account, chain: aevum, transport: http(RPC, { timeout: 180_000, retryCount: 5 }) }) };
+  return { name, account, address: account.address, wc: createWalletClient({ account, chain: aevum, transport: transport() }) };
 }
 const fmt = (u) => (Number(u) / 1e6).toFixed(2);
 const rows = [];
