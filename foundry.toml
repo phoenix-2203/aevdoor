@@ -25,4 +25,6 @@ remappings = [
 aevum = "https://rpc-test.qday.info"
 
 [fmt]
+# Kept byte-for-byte as deployed and source-verified at 0x417f93A78aA7Cb87Fdf809De53e7b520B0924560.
+ignore = ["src/AevdoorAllowance.sol"]
 line_length = 120

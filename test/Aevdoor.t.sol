@@ -5,7 +5,17 @@ import {Test, Vm} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Aevdoor, AevdoorLander, SafeToken} from "../src/Aevdoor.sol";
 import {MockTUSD8} from "./mocks/MockTUSD8.sol";
-import {SavingsVault, PartialTaker, Reverter, Greedy, GasHog, Reenterer, NoNative, BuyerEscrow, TicketShop} from "./mocks/Targets.sol";
+import {
+    SavingsVault,
+    PartialTaker,
+    Reverter,
+    Greedy,
+    GasHog,
+    Reenterer,
+    NoNative,
+    BuyerEscrow,
+    TicketShop
+} from "./mocks/Targets.sol";
 import {Checkout} from "./external/Checkout.sol";
 
 /// Runs with `isolate = true` (foundry.toml): every top-level call is its own transaction, as on Aevum,
@@ -542,7 +552,8 @@ contract AevdoorTest is Test {
         assertEq(escrow.buyer(7), address(door), "the escrow's buyer is Aevdoor");
         assertEq(escrow.held(7), 100e6);
 
-        Aevdoor.Intent memory steal = _intentFor(address(escrow), abi.encodeCall(BuyerEscrow.refund, (7)), door.NO_AMOUNT());
+        Aevdoor.Intent memory steal =
+            _intentFor(address(escrow), abi.encodeCall(BuyerEscrow.refund, (7)), door.NO_AMOUNT());
         steal.refundTo = mallory;
         steal.minAmount = 2;
         steal.keeperFee = 0;
@@ -570,8 +581,9 @@ contract AevdoorTest is Test {
         assertTrue(_land(buy));
         assertEq(shop.ownerOf(1), address(door), "the ticket went to Aevdoor, not the payer");
 
-        Aevdoor.Intent memory take =
-            _intentFor(address(shop), abi.encodeCall(TicketShop.transferFrom, (address(door), mallory, 1)), door.NO_AMOUNT());
+        Aevdoor.Intent memory take = _intentFor(
+            address(shop), abi.encodeCall(TicketShop.transferFrom, (address(door), mallory, 1)), door.NO_AMOUNT()
+        );
         take.refundTo = mallory;
         take.minAmount = 1;
         take.keeperFee = 0;

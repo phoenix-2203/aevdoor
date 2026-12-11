@@ -28,7 +28,9 @@ contract DeployV2 is Script {
         address merchant = vm.envAddress("MERCHANT");
         address agent = vm.envAddress("AGENT");
         address owner = vm.envAddress("OWNER");
-        require(owner != 0x1804c8AB1F12E6bbf3894d4083f33e07309d1f38 && owner != address(0), "OWNER must be your own wallet");
+        require(
+            owner != 0x1804c8AB1F12E6bbf3894d4083f33e07309d1f38 && owner != address(0), "OWNER must be your own wallet"
+        );
         require(msg.sender == owner, "pass --sender <OWNER>");
         uint256 perPayment = vm.envOr("PER_PAYMENT", uint256(500_000));
         uint256 perDay = vm.envOr("PER_DAY", uint256(1_000_000));
