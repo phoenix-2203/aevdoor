@@ -295,6 +295,23 @@ Run with [`tools/live-run.sh`](tools/live-run.sh) and [`tools/live-other-team.sh
 
 After the run, Aevdoor v2 holds 0 tUSD8.
 
+### Demo scenarios: four test wallets, every delivery by the live keeper (11 December 2026)
+
+These are **test wallets made for the demo, not customers**. The people are characters that show why each payment route matters. Each wallet is its own refund address; the merchant is the demo Checkout; and every delivery and return below was done by the live keeper at `aevdoor.duckdns.org`, which also submitted Kemi's signed payment for her. The wallets were funded from the faucet. Rerun it with `WALLETS=<folder of cast wallet files> node agent/scripts/scenarios.mjs`; it checks every outcome on chain and stops on the first surprise.
+
+| Step | What happened | Transaction |
+| --- | --- | --- |
+| S1a | Amara owes a print shop 0.31 tUSD8 (0.30 for 50 event flyers + 0.01 delivery). Her wallet only has a Send button, so she sends a round 0.35 to the link's address `0x9994794d1145fE86F6293eb4Ea134e2dbe48B498` | [`0xa57d8947…`](https://explorer-test.qday.info/tx/0xa57d8947c073fd17707afc89fa0556ecddfeb9b05ab2692c23c6d65a7e9b382a) |
+| S1b | The live keeper delivers it: the order is paid exactly 0.30, the 0.04 extra goes back to Amara, the keeper earns 0.01 | [`0xf2b2d337…`](https://explorer-test.qday.info/tx/0xf2b2d3375d873efefece89bfec9295e7f1fd441a8836d6ec300f6f07246a82f4) |
+| S2a | Tunde renews a domain for 0.41 tUSD8 from a wallet that can only make plain transfers, like an exchange withdrawal | [`0x175d57d8…`](https://explorer-test.qday.info/tx/0x175d57d8b713bb971f83e83639610ec3d0366b3ed99c5db49a2d3f7a6bed67e1) |
+| S2b | Delivered by the keeper: the domain order is paid | [`0x353a8cd9…`](https://explorer-test.qday.info/tx/0x353a8cd912d206bd060e465ceaf4afc1949bd866804a3c2f3900c48d21928802) |
+| S2c | His bookkeeping tool repeats the payment: another 0.41 to the same address | [`0x9b541ae4…`](https://explorer-test.qday.info/tx/0x9b541ae4f0710c68c91c934832280d023db6e8267b67bba73dee30cf9bc9135e) |
+| S2d | The Checkout refuses a second payment for the same order, so it comes back: 0.40 to Tunde, and 0.01 to the keeper for returning it (a refund address that returns it itself pays no fee) | [`0x05a3aba3…`](https://explorer-test.qday.info/tx/0x05a3aba378efce4946b5086db525c018d3e5e7fb682366f7108590f190cee96c) |
+| S3a | Kemi pays a 0.26 tUSD8 tutoring session. She holds no gas token, so she signs one message and the live keeper submits it for her | [`0x3fdd1a06…`](https://explorer-test.qday.info/tx/0x3fdd1a0622da5170a3f90f357efd84d1ba6525bb6b78b954f511cf85a57a0780) |
+| S3b | Delivered: the session is paid and Kemi spent no gas at all | [`0x2226632e…`](https://explorer-test.qday.info/tx/0x2226632e4bad0083f0053974c1a8ecd0f5b2c62f7b688ec246944178f8e7699d) |
+| S4a | Bayo starts paying a 0.51 tUSD8 phone repair with a 0.10 first instalment; below the minimum, so it waits at the address | [`0x2430f6aa…`](https://explorer-test.qday.info/tx/0x2430f6aadda38a50ef2ba6b52a67c33e902217e6abb30cfbbabb38a30722e66c) |
+| S4b | The shop says the part is out of stock. Bayo, the link's refund address, cancels: all 0.10 back to him, no fee, and the order was never paid | [`0x4da6ad77…`](https://explorer-test.qday.info/tx/0x4da6ad77334cf10aabafc252e5c60864c614c0ddfc8c99ba5719e748838e11dd) |
+
 ### v1 record (superseded, kept for the record)
 
 v1 ran the same story earlier the same day, plus the problem itself (step 1) and Claude Desktop paying through the MCP server (rows 8a–8c of the agent table). The flows it shows are unchanged in v2.

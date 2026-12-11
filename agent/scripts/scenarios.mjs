@@ -110,7 +110,7 @@ console.log("\nTunde pays from a wallet that can only transfer, then the payment
   row("S2c", `His bookkeeping tool repeats the payment: another 0.41 to the same address`, await transfer(tunde, l.address, 410_000n));
   const o2 = await keeperOutcome(l.address, 1);
   if (o2.kind !== "bounced") fail("S2 repeat should come back");
-  row("S2d", `The Checkout refuses a second payment for the same order, so all 0.41 goes back to Tunde`, o2.tx);
+  row("S2d", `The Checkout refuses a second payment for the same order, so it comes back: 0.40 to Tunde, and 0.01 to the keeper for returning it (a refund address that returns it itself pays no fee)`, o2.tx);
 }
 
 console.log("\nKemi has tUSD8 but no gas token: she signs once and the keeper submits it");
